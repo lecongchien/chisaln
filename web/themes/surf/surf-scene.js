@@ -1,10 +1,12 @@
 /**
- * Summer Surf Cove Scene Controller — "Vịnh Sóng Hè & Bãi Cát"
- * Orchestrates adaptive tropical ocean lagoons wrapping around desktop icons,
- * natural diagonal cobalt-to-turquoise-to-golden-sand watercolor coastline,
- * rolling lacy gouache breaking waves with receding wet-sand memory,
- * submerged emerald sea turtles & bobbing colorful surfboards,
- * and Day / Golden Sunset / Bioluminescent Moonlit Night clock moods.
+ * Summer Surf Cove Scene Controller — "Bờ Biển Cạn & Vỏ Ốc" (2m Real-World Shallow Beach)
+ * Orchestrates our Tier-2 GPU Coastal Fluid Engine (`surf-fluid.js`):
+ *   - 2D Saint-Venant Shallow Water PDE (Virtual Pipe Model) on `RGBA16F` Ping-Pong FBOs
+ *   - 5-Component Empirical TMA/JONSWAP Directional Swell Wavemaker & Radiation Sponge
+ *   - Velocity-Advected Foam PDE + Stationary 2-Stage Porous Wet-Sand Memory FBO
+ *   - Real Snell's Law + Hardware Jacobian (`dFdx/dFdy`) RGB Caustics + Beer-Lambert Optics
+ *   - Physically scaled 2m seashells, pebbles, coral starfish & juvenile sea turtle
+ *   - Adaptive desktop icon lagoon bathymetry + Day / Sunset / Bioluminescent Night moods
  */
 import {
   AdaptiveField,
@@ -20,6 +22,7 @@ import {
 import { createHostBridge } from '../../core/host-bridge.js';
 import { resolveMoonConfig, createMoonSurfaceLoader } from '../../core/moon-phase.js';
 import { SURF_FS } from './surf-shader.js';
+import { createSurfFluidSim } from './surf-fluid.js';
 import { createSurfActorsController } from './surf-actors.js';
 
 const DEFAULTS = {
@@ -83,7 +86,11 @@ function bindSurfUniforms(program) {
     uUnderTex: gl.getUniformLocation(program, 'uUnderTex'),
     uSurfaceTex: gl.getUniformLocation(program, 'uSurfaceTex'),
     uMoonTex: gl.getUniformLocation(program, 'uMoonTex'),
+    uWaterTex: gl.getUniformLocation(program, 'uWaterTex'),
+    uFoamTex: gl.getUniformLocation(program, 'uFoamTex'),
+    uBathyTex: gl.getUniformLocation(program, 'uBathyTex'),
     uRes: gl.getUniformLocation(program, 'uRes'),
+    uSimRes: gl.getUniformLocation(program, 'uSimRes'),
     uGrid: gl.getUniformLocation(program, 'uGrid'),
     uStep: gl.getUniformLocation(program, 'uStep'),
     uDpr: gl.getUniformLocation(program, 'uDpr'),
@@ -98,6 +105,7 @@ function bindSurfUniforms(program) {
     uSunset: gl.getUniformLocation(program, 'uSunset'),
     uNight: gl.getUniformLocation(program, 'uNight'),
     uMoonPhase: gl.getUniformLocation(program, 'uMoonPhase'),
+    uUseFluid: gl.getUniformLocation(program, 'uUseFluid'),
     uMoonPos: gl.getUniformLocation(program, 'uMoonPos')
   };
 }
@@ -138,12 +146,18 @@ let prog = null;
 let U = null;
 let readyNotified = false;
 
+const fluidSim = createSurfFluidSim(gl);
+
 function ensureProgramReady(forceSync = false) {
-  if (prog) return true;
-  const linked = pollShaderProgram(gl, progJob, forceSync);
-  if (!linked) return false;
-  prog = linked;
-  U = bindSurfUniforms(prog);
+  if (!prog) {
+    const linked = pollShaderProgram(gl, progJob, forceSync);
+    if (!linked) return false;
+    prog = linked;
+    U = bindSurfUniforms(prog);
+  }
+  if (fluidSim.supported && !fluidSim.ensureCompiled(forceSync)) {
+    return false;
+  }
   return true;
 }
 
@@ -154,6 +168,7 @@ let sdfA = null, sdfB = null;
 let activeIcons = [];
 
 let mixStart = 0, mixDuration = 540, curMix = 1.0;
+let bathyDirty = true;
 let W = 1, H = 1, dpr = 1;
 let paused = false, needsInitialSettle = true;
 const SCENE_SEED = 73.4;
@@ -165,14 +180,15 @@ let moonPhase = 0.5;
 const moonAnchor = { x: 260, y: 170, r: 48 };
 
 const actors = createSurfActorsController(gl, () => {
-  if (paused) renderFrame(simTime, true);
+  bathyDirty = true;
+  if (paused) renderFrame(simTime, 0, true);
 });
 const moonSurface = createMoonSurfaceLoader(gl, () => {
-  if (paused) renderFrame(simTime, false);
+  if (paused) renderFrame(simTime, 0, false);
 });
 
 const onPaintReady = () => {
-  if (paused) renderFrame(simTime, false);
+  if (paused) renderFrame(simTime, 0, false);
 };
 const seaTex  = createPaintTexture(gl, 'assets/surf-sea-tex.webp?v=surf1',  [18, 86, 158, 255],  true, onPaintReady);
 const sandTex = createPaintTexture(gl, 'assets/surf-sand-tex.webp?v=surf1', [244, 232, 198, 255], true, onPaintReady);
@@ -215,7 +231,6 @@ function relocateMoonSpot() {
       const px = padX + (col / cols) * Math.max(40, W - padX * 2);
       const s = sampleShoreCpu(px, py);
       if (s > -58) continue;
-      // Favor open deep cobalt ocean away from icons in upper sky-reflection half
       const deepScore = Math.min(-s, 260) * 1.35;
       const upperBias = (1.0 - py / Math.max(1, H)) * 65.0;
       const score = deepScore + upperBias;
@@ -260,6 +275,8 @@ function allocResources() {
 
   actors.resize(W, H, dpr);
   actors.layout(sampleShoreCpu, sampleShoreGradCpu);
+  fluidSim.resize(W, H, isPreview);
+  bathyDirty = true;
   relocateMoonSpot();
 }
 
@@ -289,8 +306,9 @@ function commitField(animate = true) {
     mixStart = performance.now();
   }
   actors.layout(sampleShoreCpu, sampleShoreGradCpu);
+  bathyDirty = true;
   relocateMoonSpot();
-  if (paused) renderFrame(simTime, true);
+  if (paused) renderFrame(simTime, 0, true);
 }
 
 function computeTargetMood() {
@@ -312,7 +330,29 @@ function computeTargetMood() {
   return { sunset: Math.sin(k * Math.PI) * 0.72, night: 1.0 - k };
 }
 
-function renderFrame(t, upload2d = true, forceSync = false) {
+function buildBathyParams(forceSync) {
+  return {
+    texA,
+    texB,
+    noiseTex,
+    surfaceTex: actors.surfaceTexture,
+    viewW: W,
+    viewH: H,
+    gridW: field.gw,
+    gridH: field.gh,
+    step: field.step,
+    mix: curMix,
+    adaptive: P.adaptive,
+    edge: P.warp,
+    seed: SCENE_SEED,
+    waveTime,
+    waveAmp: P.waveAmp,
+    isPreview,
+    forceSync
+  };
+}
+
+function renderFrame(t, stepDt = 0, upload2d = true, forceSync = false) {
   if (!ensureProgramReady(forceSync)) return false;
 
   if (upload2d) {
@@ -324,6 +364,27 @@ function renderFrame(t, upload2d = true, forceSync = false) {
     });
   }
 
+  // Step real-time GPU Shallow Water PDE + Advected Foam + 2-Stage Wet-Sand Memory FBOs
+  let useFluid = 0.0;
+  if (fluidSim.supported) {
+    const bParams = buildBathyParams(forceSync);
+    if (!fluidSim.ready) {
+      fluidSim.ensureInitialized(bParams);
+      bathyDirty = false;
+    } else if (bathyDirty || curMix < 0.999) {
+      fluidSim.updateBathymetry(bParams);
+      if (curMix >= 0.999) bathyDirty = false;
+    }
+
+    if (fluidSim.ready) {
+      if (stepDt > 0) {
+        fluidSim.step(stepDt, P.flow, waveTime, P.waveAmp, W, H, noiseTex, forceSync);
+      }
+      useFluid = 1.0;
+    }
+  }
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, glCanvas.width, glCanvas.height);
   gl.disable(gl.BLEND);
   gl.useProgram(prog);
@@ -360,7 +421,20 @@ function renderFrame(t, upload2d = true, forceSync = false) {
   gl.bindTexture(gl.TEXTURE_2D, moonSurface.texture);
   gl.uniform1i(U.uMoonTex, 7);
 
+  gl.activeTexture(gl.TEXTURE8);
+  gl.bindTexture(gl.TEXTURE_2D, fluidSim.waterTexture || noiseTex);
+  gl.uniform1i(U.uWaterTex, 8);
+
+  gl.activeTexture(gl.TEXTURE9);
+  gl.bindTexture(gl.TEXTURE_2D, fluidSim.foamTexture || noiseTex);
+  gl.uniform1i(U.uFoamTex, 9);
+
+  gl.activeTexture(gl.TEXTURE10);
+  gl.bindTexture(gl.TEXTURE_2D, fluidSim.bathyTexture || noiseTex);
+  gl.uniform1i(U.uBathyTex, 10);
+
   gl.uniform2f(U.uRes, glCanvas.width, glCanvas.height);
+  gl.uniform2f(U.uSimRes, fluidSim.simW, fluidSim.simH);
   gl.uniform2f(U.uGrid, field.gw, field.gh);
   gl.uniform1f(U.uStep, field.step);
   gl.uniform1f(U.uDpr, dpr);
@@ -375,6 +449,7 @@ function renderFrame(t, upload2d = true, forceSync = false) {
   gl.uniform1f(U.uSunset, sunsetMix);
   gl.uniform1f(U.uNight, nightMix);
   gl.uniform1f(U.uMoonPhase, moonPhase);
+  gl.uniform1f(U.uUseFluid, useFluid);
   gl.uniform3f(U.uMoonPos, moonAnchor.x, moonAnchor.y, moonAnchor.r);
 
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -422,7 +497,7 @@ function tick(now) {
     curMix = 1 - Math.pow(1 - rawT, 3);
   }
 
-  if (renderFrame(simTime, true)) {
+  if (renderFrame(simTime, dt, true)) {
     if (!readyNotified) {
       readyNotified = true;
       bridge.notifyReady();
@@ -434,12 +509,14 @@ function tick(now) {
 const bridge = createHostBridge({
   onSettings(partial) {
     let fieldDirty = false;
+    let decorDirty = false;
     for (const [k, v] of Object.entries(partial)) {
       if (!(k in P)) continue;
       const num = Number(v);
       if (!Number.isFinite(num) || P[k] === num) continue;
       P[k] = num;
       if (k === 'sigma' || k === 'warp' || k === 'adaptive') fieldDirty = true;
+      if (k === 'showShells' || k === 'showBeachDecor') decorDirty = true;
       if (k === 'timeMode' && (!moodInitialized || paused)) {
         const m = computeTargetMood();
         sunsetMix = m.sunset;
@@ -448,7 +525,8 @@ const bridge = createHostBridge({
       }
     }
     if (fieldDirty) commitField(false);
-    if (paused) renderFrame(simTime, true);
+    else if (decorDirty) bathyDirty = true;
+    if (paused) renderFrame(simTime, 0, true);
   },
   onReset() {
     Object.assign(P, DEFAULTS);
@@ -470,10 +548,10 @@ const bridge = createHostBridge({
     if (!cfg || typeof cfg !== 'object') return;
     moonCfg = cfg;
     moonPhase = resolveMoonConfig(moonCfg).phase;
-    if (paused) renderFrame(simTime, false);
+    if (paused) renderFrame(simTime, 0, false);
   },
   getCanvases: () => ({ glCanvas, overlayCanvas: null }),
-  renderNow: () => renderFrame(simTime, true, true)
+  renderNow: () => renderFrame(simTime, 0, true, true)
 });
 
 moonPhase = resolveMoonConfig(moonCfg).phase;
@@ -484,7 +562,7 @@ bridge.setupStandaloneDemoIcons(demoContainer);
 window.addEventListener('resize', () => {
   activeIcons = bridge.getIcons();
   allocResources();
-  renderFrame(simTime, true);
+  renderFrame(simTime, 0, true);
 });
 
 glCanvas.addEventListener('webglcontextlost', (ev) => {
@@ -492,9 +570,7 @@ glCanvas.addEventListener('webglcontextlost', (ev) => {
   paused = true;
 });
 glCanvas.addEventListener('webglcontextrestored', () => {
-  paused = false;
-  activeIcons = bridge.getIcons();
-  allocResources();
+  location.reload();
 });
 
 requestAnimationFrame(tick);

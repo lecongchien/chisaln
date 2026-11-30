@@ -204,15 +204,15 @@ export function createSurfActorsController(gl, onReady) {
       }
     }
 
-    // 4. 1 serene juvenile green sea turtle gliding lazily in deeper clear turquoise water (sShore in [-215..-75])
+    // 4. 1 serene juvenile green sea turtle gliding lazily in deeper clear turquoise water (sShore in [-240..-105])
     const tCands = [];
     for (let r = 1; r < rows - 1; r++) {
       for (let c = 1; c < cols - 1; c++) {
         const x = (c + 0.5) * (viewW / cols);
         const y = (r + 0.5) * (viewH / rows);
         const s = sampleShore(x, y);
-        if (s < -75 && s > -220) {
-          tCands.push({ x, y, s, score: 1.0 - Math.abs(s + 135) / 110 + rand(c * 41 + r * 59) * 0.25 });
+        if (s < -105 && s > -245) {
+          tCands.push({ x, y, s, score: 1.0 - Math.abs(s + 160) / 110 + rand(c * 41 + r * 59) * 0.25 });
         }
       }
     }
@@ -346,7 +346,7 @@ export function createSurfActorsController(gl, onReady) {
         const stepDist = tu.speed * flow * dt;
         const sNow = sampleShore(tu.x, tu.y);
         const g = sampleGrad(tu.x, tu.y);
-        const targetDepth = -135;
+        const targetDepth = -165;
         const depthErr = clamp((targetDepth - sNow) / 75, -1, 1);
         const tangentX = -g.y * tu.dir;
         const tangentY =  g.x * tu.dir;
@@ -371,7 +371,7 @@ export function createSurfActorsController(gl, onReady) {
         const glideBoost = 0.72 + 0.40 * Math.max(0, stroke);
         const nx = tu.x + tu.vx * stepDist * glideBoost;
         const ny = tu.y + tu.vy * stepDist * glideBoost;
-        if (sampleShore(nx, ny) < -36) {
+        if (sampleShore(nx, ny) < -96) {
           tu.x = nx;
           tu.y = ny;
         } else {
