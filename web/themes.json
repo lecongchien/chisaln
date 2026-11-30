@@ -6,12 +6,12 @@
       "page": "surf.html",
       "status": "ready",
       "name": {
-        "vi": "Vịnh Sóng Hè & Bãi Cát",
-        "en": "Summer Surf Cove"
+        "vi": "Bờ Biển Cạn & Vỏ Ốc",
+        "en": "Crystal Beach & Shells"
       },
       "desc": {
-        "vi": "Đại dương xanh cô-ban ôm lấy cụm icon, sóng bọt ren trắng vỡ lên bãi cát vàng ấm cùng ván lướt sóng, rùa biển và sóng lân tinh phát quang về đêm.",
-        "en": "Deep cobalt watercolor sea cradling your icons, lacy gouache surf waves washing over warm golden sand with bobbing surfboards, submerged sea turtles, and bioluminescent waves at night."
+        "vi": "Góc nhìn từ độ cao 2m xuống mép biển trong vắt thấy rõ gợn cát đáy, vỏ ốc, sỏi cuội và vân nắng lung linh theo từng đợt sóng tràn cát ướt.",
+        "en": "Close-up 2m overhead view of crystal-clear shallow turquoise water revealing seabed sand ripples, seashells, smooth pebbles, sunlight caustics, and gentle foaming swash waves."
       },
       "accent": "#0E6EC2",
       "groups": [
@@ -96,12 +96,12 @@
           ]
         },
         {
-          "name": { "vi": "Ván lướt & Sinh vật biển", "en": "Surfers & Sea Life" },
+          "name": { "vi": "Vỏ ốc, Sỏi cuội & Sinh vật", "en": "Shells, Pebbles & Sea Life" },
           "params": [
             {
-              "key": "showSurfers",
-              "label": { "vi": "Ván lướt sóng", "en": "Surfboards" },
-              "hint": { "vi": "Những chiếc ván lướt sóng sắc màu bồng bềnh và thỉnh thoảng bắt sóng trượt vào bờ", "en": "Hand-painted colorful surfboards bobbing on swells and periodically riding incoming waves" },
+              "key": "showShells",
+              "label": { "vi": "Vỏ ốc, vỏ sò & sỏi biển", "en": "Seashells & Pebbles" },
+              "hint": { "vi": "Vỏ ốc xoắn, vỏ sò quạt, vỏ nghêu và sỏi cuội nằm trên cát ẩm lẫn dưới làn nước trong", "en": "Natural spiral shells, scallops, clamshells, and smooth pebbles resting on dry sand and under clear shallow water" },
               "options": {
                 "vi": ["Ẩn", "Hiện"],
                 "en": ["Hide", "Show"]
@@ -110,8 +110,8 @@
             },
             {
               "key": "showTurtles",
-              "label": { "vi": "Rùa biển bơi dưới nước", "en": "Submerged Sea Turtles" },
-              "hint": { "vi": "Rùa biển xanh bơi thong thả dưới làn nước ngọc lam trong suốt và bóng đổ xuống đáy cát", "en": "Peaceful emerald sea turtles gliding beneath the clear turquoise shallows" },
+              "label": { "vi": "Rùa biển bơi dưới nước", "en": "Submerged Sea Turtle" },
+              "hint": { "vi": "Chú rùa biển con bơi thong thả dưới làn nước ngọc lam trong suốt, vân nắng rọi lên mai", "en": "A juvenile emerald sea turtle gliding gently beneath the clear turquoise shallows" },
               "options": {
                 "vi": ["Ẩn", "Hiện"],
                 "en": ["Hide", "Show"]
@@ -120,8 +120,8 @@
             },
             {
               "key": "showBeachDecor",
-              "label": { "vi": "Sao biển trên cát", "en": "Beach Starfish" },
-              "hint": { "vi": "Những chú sao biển màu nước nhỏ nằm yên trên bãi cát vàng khô ráo", "en": "Tiny matte watercolor coral starfish resting quietly on dry sunlit sand" },
+              "label": { "vi": "Sao biển tự nhiên", "en": "Coastal Starfish" },
+              "hint": { "vi": "Vài chú sao biển nhỏ màu san hô nằm yên trên bãi cát vàng và vùng nước cạn", "en": "Tiny matte coral starfish resting peacefully on golden sand and shallow seabed" },
               "options": {
                 "vi": ["Ẩn", "Hiện"],
                 "en": ["Hide", "Show"]

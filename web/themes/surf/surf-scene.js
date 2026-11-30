@@ -30,7 +30,7 @@ const DEFAULTS = {
   waveAmp: 0.85,
   flow: 1.0,
   biolum: 0.80,
-  showSurfers: 1,
+  showShells: 1,
   showTurtles: 1,
   showBeachDecor: 1
 };
@@ -317,7 +317,7 @@ function renderFrame(t, upload2d = true, forceSync = false) {
 
   if (upload2d) {
     actors.updateAndRender(t, waveTime, sampleShoreCpu, sampleShoreGradCpu, {
-      showSurfers: P.showSurfers,
+      showShells: P.showShells,
       showTurtles: P.showTurtles,
       showBeachDecor: P.showBeachDecor,
       flow: P.flow
