@@ -194,12 +194,17 @@ export const COPY = {
 };
 
 export const THEME_THUMBS = {
+  surf: './assets/thumb-surf.jpg?v=surf1',
   arctic: './assets/thumb-arctic.jpg?v=bear2',
   skyship: './assets/thumb-skyship.jpg',
   seatrain: './assets/thumb-seatrain.jpg'
 };
 
 export const THEME_SUBTITLES = {
+  surf: {
+    vi: 'Biển xanh & bãi cát · Sóng bọt ren & lân tinh đêm',
+    en: 'Cobalt cove & golden sand · Lacy surf & night glow'
+  },
   arctic: {
     vi: 'Biển băng ôm icon · Gấu trắng ngủ đông',
     en: 'Glacial sea icons · Sleeping Polar Bear'

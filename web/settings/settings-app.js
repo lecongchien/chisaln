@@ -12,7 +12,7 @@ const hasWebView2 = !!(window.chrome && window.chrome.webview);
 const hasWebKit = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.scream);
 const hasHost = hasWebView2 || hasWebKit;
 const APPEARANCE_KEY = 'scream.ui.appearance';
-const MOON_THEMES = new Set(['seatrain', 'begonia', 'skyship', 'arctic']);
+const MOON_THEMES = new Set(['seatrain', 'begonia', 'skyship', 'arctic', 'surf']);
 const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 // Dependent controls: auto-dimmed when parent toggle is OFF, or hidden cleanly per camera viewMode
