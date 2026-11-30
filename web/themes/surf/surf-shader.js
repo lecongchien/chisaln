@@ -1,18 +1,17 @@
 /**
- * Summer Surf Cove WebGL2 Shader — Hand-Painted Matte Watercolor & Gouache Edition
- * Inspired by overhead tropical surf watercolor art:
- *   1. Seamless adaptive coastline merging desktop icon lagoons smoothly with a natural upper-left
- *      cobalt ocean bay & lower-right warm golden sandy beach (zero sharp corners!).
- *   2. 3-zone Beer-Lambert tropical watercolor sea: deep cobalt-Prussian (crisp icon contrast) ->
- *      electric cerulean surf zone -> translucent crystal turquoise shallows with sunlight caustics
- *      revealing sunlit golden sand underneath.
- *   3. Physically-timed wave swash & receding wet-sand memory (sand darkens when flooded by a wave
- *      and gradually dries back to warm cream gold as the wave retreats).
- *   4. Authentic lacy webbed white gouache breaking waves (cellular foam lace with clear blue holes).
- *   5. Submerged emerald sea turtles composited UNDER turquoise water & breaking lace foam, plus
- *      hand-painted floating surfboards & dry-sand starfish on top.
- *   6. Tropical Day · Golden Coral Sunset · Moonlit Bioluminescent Night (wave-triggered cyan glow
- *      + wave-sliced 3D astronomical Moon reflection, zero circular halo rings).
+ * Summer Surf Cove WebGL2 Shader — Physically-Grounded Watercolor & Gouache Ocean Edition
+ * Authentic aerial tropical surf optics blended seamlessly with matte hand-painted Arches watercolor:
+ *   1. True Beer-Lambert exponential light absorption over refracted sunlit golden seabed sand:
+ *      crystal-clear glass shallows -> luminous turquoise -> electric cerulean -> deep cobalt-Prussian.
+ *   2. Coherent directional 3D ocean swells rolling shoreward from open sea with sunlit windward crests,
+ *      deep cobalt troughs, subtle wave refraction/shoaling near shore, and refracted seabed caustics
+ *      (including sunlit caustic ripples dancing directly across submerged sea turtles!).
+ *   3. Genuine 2D Voronoi (F2 - F1) cellular seafoam webbing (natural bubbly lace filaments enclosing
+ *      clear cerulean-turquoise water pools — zero fuzzy digital squiggle noise or conveyor-belt rings!).
+ *   4. Physically-timed asymmetric swash & slow-drying wet beach sand with a crisp 3px water-lip
+ *      refraction shadow on damp sand + gentle wind-sculpted dry sand ripples.
+ *   5. Tropical Summer Day · Golden Coral Sunset · Moonlit Bioluminescent Night (wave-agitated cyan
+ *      plankton glow + wave-sliced 3D astronomical Moon reflection, zero circular halo rings).
  */
 export const SURF_FS = `#version 300 es
 precision highp float;
@@ -45,39 +44,44 @@ uniform vec3 uMoonPos;
 
 out vec4 fragColor;
 
-const vec2 LIGHT = vec2(-0.60, -0.80);
-const float PI   = 3.14159265;
-const float TAU  = 6.28318530;
+const vec2 LIGHT     = vec2(-0.60, -0.80);
+const vec2 SWELL_DIR = vec2(0.36, 0.933);   // Coherent ocean swell marching from upper-left toward beach
+const vec2 SWELL_PRP = vec2(-0.933, 0.36);
+const float PI       = 3.14159265;
+const float TAU      = 6.28318530;
 
-// Tropical Day Watercolor Reference Palette
-const vec3 D_SEA_DEEP    = vec3(0.055, 0.235, 0.485);
-const vec3 D_SEA_MID     = vec3(0.055, 0.445, 0.775);
-const vec3 D_SEA_SHALLOW = vec3(0.325, 0.815, 0.845);
-const vec3 D_SEA_GLASS   = vec3(0.685, 0.925, 0.905);
-const vec3 D_SAND_DRY    = vec3(0.968, 0.935, 0.828);
-const vec3 D_SAND_WET    = vec3(0.775, 0.710, 0.562);
-const vec3 D_FOAM        = vec3(0.992, 0.995, 0.990);
+// Tropical Summer Day Reference Palette (grounded in physical coastal watercolor optics)
+const vec3 D_SEA_DEEP    = vec3(0.042, 0.215, 0.465);
+const vec3 D_SEA_CERUL   = vec3(0.048, 0.435, 0.785);
+const vec3 D_SEA_TURQ    = vec3(0.245, 0.795, 0.835);
+const vec3 D_SAND_DRY    = vec3(0.962, 0.922, 0.802);
+const vec3 D_SAND_WET    = vec3(0.725, 0.648, 0.495);
+const vec3 D_FOAM        = vec3(0.992, 0.994, 0.986);
 
 // Golden Coral Sunset Palette
-const vec3 S_SEA_DEEP    = vec3(0.085, 0.145, 0.345);
-const vec3 S_SEA_MID     = vec3(0.245, 0.345, 0.565);
-const vec3 S_SEA_SHALLOW = vec3(0.655, 0.585, 0.625);
-const vec3 S_SEA_GLASS   = vec3(0.895, 0.725, 0.655);
-const vec3 S_SAND_DRY    = vec3(0.955, 0.812, 0.708);
-const vec3 S_SAND_WET    = vec3(0.685, 0.535, 0.485);
-const vec3 S_FOAM        = vec3(0.995, 0.905, 0.835);
+const vec3 S_SEA_DEEP    = vec3(0.072, 0.132, 0.325);
+const vec3 S_SEA_CERUL   = vec3(0.215, 0.325, 0.565);
+const vec3 S_SEA_TURQ    = vec3(0.585, 0.545, 0.615);
+const vec3 S_SAND_DRY    = vec3(0.945, 0.792, 0.678);
+const vec3 S_SAND_WET    = vec3(0.625, 0.478, 0.435);
+const vec3 S_FOAM        = vec3(0.995, 0.892, 0.815);
 
 // Moonlit Bioluminescent Night Palette
-const vec3 N_SEA_DEEP    = vec3(0.018, 0.055, 0.145);
-const vec3 N_SEA_MID     = vec3(0.035, 0.125, 0.265);
-const vec3 N_SEA_SHALLOW = vec3(0.085, 0.265, 0.385);
-const vec3 N_SEA_GLASS   = vec3(0.185, 0.365, 0.465);
-const vec3 N_SAND_DRY    = vec3(0.365, 0.415, 0.495);
-const vec3 N_SAND_WET    = vec3(0.205, 0.265, 0.355);
-const vec3 N_FOAM        = vec3(0.745, 0.865, 0.955);
+const vec3 N_SEA_DEEP    = vec3(0.014, 0.046, 0.128);
+const vec3 N_SEA_CERUL   = vec3(0.028, 0.118, 0.258);
+const vec3 N_SEA_TURQ    = vec3(0.072, 0.255, 0.378);
+const vec3 N_SAND_DRY    = vec3(0.355, 0.405, 0.485);
+const vec3 N_SAND_WET    = vec3(0.185, 0.245, 0.335);
+const vec3 N_FOAM        = vec3(0.735, 0.855, 0.945);
 
-float hash2(vec2 p) {
+float hash21(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
 }
 
 vec4 texN(vec2 p, float scale) {
@@ -96,95 +100,156 @@ float sampleField(vec2 pCss) {
   return mix(a, b, uMix);
 }
 
-// Natural diagonal tropical coastline SDF (negative = upper-left ocean, positive = lower-right golden sand)
-// Mirrors the exact diagonal shoreline composition in surf-scene.js so actors align 1:1!
+// Natural diagonal tropical coastline SDF (matches surf-scene.js 1:1!)
 float evalNaturalBaySdf(vec2 pCss, vec2 viewCss) {
   vec2 uv = pCss / max(vec2(1.0), viewCss);
-  // Gentle sweeping tropical cove curve running slightly diagonal from lower-left toward mid-right
   float coveCurve = sin(uv.x * 3.4 + 0.65) * 0.068 + cos(uv.x * 6.2 - 0.9) * 0.024;
   float shoreY = 0.72 - uv.x * 0.14 + coveCurve;
   return (uv.y - shoreY) * viewCss.y;
 }
 
-// Organic shoreline noise for natural undulating beach contours
+// Organic shoreline contour undulation
 float evalShoreWarp(vec2 pCss) {
-  vec4 n1 = texN(pCss + vec2(uSeed * 11.0, -uSeed * 5.0), 0.0012);
-  vec4 n2 = texN(pCss + vec2(-uSeed * 7.0, uSeed * 13.0), 0.0036);
+  vec4 n1 = texN(pCss + vec2(uSeed * 11.0, -uSeed * 5.0), 0.00115);
+  vec4 n2 = texN(pCss + vec2(-uSeed * 7.0, uSeed * 13.0), 0.0034);
   float amp = 1.0 + uEdge * 0.022;
   return ((n1.r - 0.5) * 32.0 + (n2.g - 0.5) * 14.0) * amp;
 }
 
-// Seamless non-repeating sampling of hand-painted warm golden watercolor sand
+// Seamless non-repeating warm golden watercolor sand texture
 vec3 sampleSandArt(vec2 pCss) {
-  vec2 uv1 = pCss / 620.0;
+  vec2 uv1 = pCss / 640.0;
   vec2 rP  = vec2(pCss.x * 0.866 - pCss.y * 0.500, pCss.x * 0.500 + pCss.y * 0.866);
-  vec2 uv2 = (rP + vec2(211.0, -137.0)) / 940.0;
+  vec2 uv2 = (rP + vec2(211.0, -137.0)) / 960.0;
   vec3 s1  = texture(uSandTex, uv1).rgb;
   vec3 s2  = texture(uSandTex, uv2).rgb;
-  float w  = smoothstep(0.25, 0.75, texN(pCss + vec2(uSeed * 7.0), 0.0013).r);
+  float w  = smoothstep(0.25, 0.75, texN(pCss + vec2(uSeed * 7.0), 0.0012).r);
   return mix(s1, s2, w * 0.55 + 0.22);
 }
 
-// Seamless animated wet-on-wet cobalt/cerulean watercolor sea wash
+// Seamless animated wet-on-wet watercolor ocean pigment wash (zero tile repetition)
 vec3 sampleSeaArt(vec2 pCss, vec2 fDisp, float t) {
-  vec2 p1 = pCss + fDisp * 16.0 + vec2(t * 5.2, t * 7.4);
-  vec3 w1 = texture(uSeaTex, p1 / 520.0).rgb;
+  vec2 p1 = pCss + fDisp * 18.0 + SWELL_DIR * (t * 8.5);
+  vec3 w1 = texture(uSeaTex, p1 / 560.0).rgb;
   vec2 rP = vec2(pCss.x * 0.540 - pCss.y * 0.841, pCss.x * 0.841 + pCss.y * 0.540);
-  vec2 p2 = rP - fDisp * 20.0 + vec2(-t * 4.8, t * 6.2);
-  vec3 w2 = texture(uSeaTex, (p2 + vec2(173.0, -219.0)) / 740.0).rgb;
-  float w = smoothstep(0.22, 0.78, texN(pCss + fDisp * 24.0 + vec2(t * 2.2), 0.0020).r);
+  vec2 p2 = rP - fDisp * 22.0 + vec2(-t * 5.2, t * 6.8);
+  vec3 w2 = texture(uSeaTex, (p2 + vec2(173.0, -219.0)) / 780.0).rgb;
+  float w = smoothstep(0.24, 0.76, texN(pCss + fDisp * 24.0 + vec2(t * 2.0), 0.0018).r);
   return mix(w1, w2, w * 0.56 + 0.20);
 }
 
-// Smooth organic fluid drift (returns vec3(dispX, dispY, swell [-1..1]))
+// Smooth organic fluid shear advection (returns vec3(dispX, dispY, gentleSwell))
 vec3 evalOceanFluid(vec2 pCss, float t) {
-  vec2 f1 = texN(pCss + vec2(t * 9.0, t * 12.5), 0.0028).rg - 0.5;
-  vec2 f2 = texN(pCss * 1.45 + vec2(-t * 7.4, t * 9.8) + f1 * 42.0, 0.0054).rg - 0.5;
-  vec2 f3 = texN(pCss * 2.1 + vec2(t * 11.0, -t * 8.0), 0.0096).rg - 0.5;
-  vec2 disp = f1 * 1.15 + f2 * 0.75 + f3 * 0.35;
-  float swell = clamp((f1.y + f2.x) * 1.4 + f3.y * 0.55, -1.0, 1.0);
+  vec2 f1 = texN(pCss + SWELL_DIR * (t * 14.0), 0.0024).rg - 0.5;
+  vec2 f2 = texN(pCss * 1.45 - SWELL_PRP * (t * 9.5) + f1 * 44.0, 0.0052).rg - 0.5;
+  vec2 f3 = texN(pCss * 2.15 + SWELL_DIR * (t * 12.0), 0.0094).rg - 0.5;
+  vec2 disp = f1 * 1.15 + f2 * 0.72 + f3 * 0.34;
+  float swell = clamp((f1.y + f2.x) * 1.35 + f3.y * 0.52, -1.0, 1.0);
   return vec3(disp, swell);
 }
 
-// Delicate sunlit underwater caustics shimmering over shallow turquoise sand
-float evalCaustics(vec2 pCss, vec2 fDisp, float t) {
-  vec2 q1 = pCss * 0.0155 + fDisp * 0.35 + vec2(t * 0.085, t * 0.125);
-  vec2 q2 = pCss * 0.0215 - fDisp * 0.30 + vec2(-t * 0.070, t * 0.095);
-  float c1 = 1.0 - abs(texN(q1, 1.0).r * 2.0 - 1.0);
-  float c2 = 1.0 - abs(texN(q2, 1.0).g * 2.0 - 1.0);
-  return pow(clamp(c1 * c2 * 1.35, 0.0, 1.0), 2.6);
+// Physically-inspired rolling 3D ocean surface elevation (coherent directional swells + organic chop!)
+float evalOceanHeight(vec2 pCss, float t) {
+  float along = dot(pCss, SWELL_DIR);
+  float cross = dot(pCss, SWELL_PRP);
+  // Gentle non-linear wave warp so wave fronts meander naturally across the cove (never ruler-straight!)
+  float warpA = (texN(pCss * 0.0014 + vec2(t * 0.015, -t * 0.012), 1.0).r - 0.5) * 68.0;
+  float warpB = (texN(pCss * 0.0036 - vec2(t * 0.025, t * 0.018), 1.0).g - 0.5) * 28.0;
+
+  // Gerstner-like peaked ocean swells (sharper crests, broader flat troughs via pow/abs shaping!)
+  float p1 = (along + warpA) * 0.036 - t * 1.35 + sin(cross * 0.009 + t * 0.35) * 0.85;
+  float w1 = pow(0.5 + 0.5 * sin(p1), 1.75);
+
+  float p2 = (along * 0.88 - cross * 0.32 + warpB) * 0.062 - t * 1.85;
+  float w2 = pow(0.5 + 0.5 * sin(p2), 1.55);
+
+  // Fine wind-driven surface ripples
+  float w3 = texN(vec2(along * 0.018 - t * 0.14, cross * 0.012 + t * 0.06), 1.0).b;
+  float w4 = texN(vec2(along * 0.034 + t * 0.09, cross * 0.026 - t * 0.11), 1.0).r;
+
+  return w1 * 0.48 + w2 * 0.28 + w3 * 0.15 + w4 * 0.09;
 }
 
-// Reticulated lacy white gouache seafoam webbing (bubbly cellular lace with open blue water holes!)
-float evalFoamLace(vec2 pCss, vec2 fDisp, float t, float stretch) {
-  vec2 q = pCss + fDisp * 14.0 + vec2(t * 4.0, t * 6.5);
-  float nA = texN(q * vec2(1.0, 1.0 + stretch * 0.35), 0.0145).r;
-  float nB = texN(q * 1.85 + vec2(37.2, -51.8), 0.0210).g;
-  float nC = texN(q * 3.10 + vec2(-19.4, 28.7), 0.0320).b;
-  // Ridged cell boundaries create delicate organic bubbly lace webs!
-  float ridgeA = 1.0 - abs(nA * 2.0 - 1.0);
-  float ridgeB = 1.0 - abs(nB * 2.0 - 1.0);
-  float web    = max(smoothstep(0.62, 0.90, ridgeA), smoothstep(0.68, 0.94, ridgeB) * 0.82);
-  float specks = smoothstep(0.76, 0.94, nC) * 0.55;
-  return clamp(web + specks, 0.0, 1.0);
+// True 2D Voronoi cellular edge distance (returns vec2(F1, F2 - F1))
+// F2 - F1 -> 0 along natural 120-deg bubble web filaments; large inside open blue water holes!
+vec2 voronoiCell(vec2 p, float jitter) {
+  vec2 n = floor(p);
+  vec2 f = fract(p);
+  float md1 = 8.0;
+  float md2 = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = hash22(n + g) * jitter + (1.0 - jitter) * 0.5;
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < md1) {
+        md2 = md1;
+        md1 = d;
+      } else if (d < md2) {
+        md2 = d;
+      }
+    }
+  }
+  return vec2(sqrt(md1), sqrt(md2) - sqrt(md1));
 }
 
-// Matte white gouache sunlit sea-sparkles scattered lightly across deep cobalt ocean swells
-float evalOceanSparkles(vec2 pCss, float t, vec2 fDisp, float depth) {
-  float openMask = smoothstep(70.0, 190.0, depth);
+// Authentic delicate lacy white gouache seafoam webbing (Voronoi bubble cells warped by ocean shear!)
+// Zero muddy squiggles — produces crisp open marbled seafoam lace with clear blue water pools inside!
+float evalVoronoiFoamLace(vec2 pCss, vec2 fDisp, float t, float density) {
+  vec2 flow = pCss + fDisp * 18.0 + SWELL_DIR * (t * 10.5);
+  // Subtle organic liquid distortion so bubble webs bend organically with the breaking surf
+  vec2 curl = (texN(flow, 0.012).rg - 0.5) * 16.0;
+  vec2 q = flow + curl;
+
+  // Coarse open lacy bubble rings (~42px cells) — big clear water windows inside!
+  vec2 vBig = voronoiCell(q / 42.0, 0.88);
+  // Medium secondary bubbly mesh (~19px cells)
+  vec2 vMed = voronoiCell((q + vec2(57.3, -31.9)) / 19.0, 0.86);
+
+  // Adaptive filament thickness controlled smoothly by local wave foam density (0..1)
+  float thickBig = mix(0.045, 0.24, density);
+  float thickMed = mix(0.030, 0.19, density);
+
+  float webBig = 1.0 - smoothstep(thickBig * 0.35, thickBig + 0.045, vBig.y);
+  float webMed = (1.0 - smoothstep(thickMed * 0.30, thickMed + 0.040, vMed.y)) * (0.45 + 0.55 * density);
+
+  // Natural tiny foam bubble specks nestled around the filament intersections
+  float nodes = (1.0 - smoothstep(0.05, 0.18, vMed.y)) * smoothstep(0.55, 0.90, texN(q, 0.038).b);
+  // Break up uniform coverage organically so some patches open into pure glass water
+  float patchVar = smoothstep(0.18, 0.82, texN(flow * 0.85, 0.0075).r + density * 0.42);
+  return clamp((max(webBig, webMed * 0.88) + nodes * 0.35) * patchVar, 0.0, 1.0);
+}
+
+// Real Voronoi-like refracted sunlight caustics shimmering across sunlit shallow seabed sand
+float evalSunCaustics(vec2 pCss, vec2 fDisp, float t) {
+  vec2 q1 = (pCss + fDisp * 12.0 + SWELL_DIR * (t * 12.0)) / 38.0;
+  vec2 q2 = (pCss - fDisp * 10.0 + SWELL_PRP * (t * 8.5) + vec2(43.1, -29.4)) / 27.0;
+  vec2 c1 = voronoiCell(q1, 0.82);
+  vec2 c2 = voronoiCell(q2, 0.82);
+  float net1 = 1.0 - smoothstep(0.02, 0.22, c1.y);
+  float net2 = 1.0 - smoothstep(0.02, 0.20, c2.y);
+  return clamp(net1 * 0.65 + net2 * 0.50, 0.0, 1.0);
+}
+
+// Crisp matte white gouache sun-flecks & tiny wind-driven sea-spray dots on deep cobalt water
+float evalOceanSparkles(vec2 pCss, float t, vec2 fDisp, float depth, float waveLit) {
+  float openMask = smoothstep(55.0, 175.0, depth);
   if (openMask < 0.01) return 0.0;
-  vec2 p = pCss + fDisp * 8.0 + vec2(t * 2.4, t * 3.8);
-  vec2 cell = floor(p / 30.0);
-  float r = hash2(cell + uSeed * 4.3);
-  if (r < 0.87) return 0.0;
-  vec2 off = vec2(hash2(cell + 13.7), hash2(cell + 41.2));
-  vec2 gv = fract(p / 30.0) - (0.20 + off * 0.60);
-  float d = length(gv * vec2(0.85, 1.35));
-  float pulse = pow(0.5 + 0.5 * sin(t * (1.4 + r * 1.8) + r * 52.0), 4.0);
-  return (1.0 - smoothstep(0.018, 0.078, d)) * (0.35 + 0.65 * pulse) * openMask;
+  vec2 p = pCss + fDisp * 9.0 + SWELL_DIR * (t * 5.0);
+  vec2 cell = floor(p / 28.0);
+  float r = hash21(cell + uSeed * 4.3);
+  if (r < 0.86) return 0.0;
+  vec2 off = hash22(cell + vec2(13.7, 41.2));
+  vec2 gv = fract(p / 28.0) - (0.18 + off * 0.64);
+  float d = length(gv * vec2(0.9, 1.35));
+  float pulse = pow(0.5 + 0.5 * sin(t * (1.5 + r * 1.9) + r * 52.0), 4.0);
+  // Sparkles pop naturally on sunlit wave crests!
+  float crestBias = 0.45 + 0.55 * clamp(waveLit * 0.5 + 0.5, 0.0, 1.0);
+  return (1.0 - smoothstep(0.016, 0.072, d)) * (0.30 + 0.70 * pulse) * openMask * crestBias;
 }
 
-// Vertically-mirrored 3D Astronomical Moon Reflection on open deep cobalt sea (zero circular halo rings!)
+// Vertically-mirrored 3D Astronomical Moon Reflection on open deep ocean (zero circular halo rings!)
 void applySeaMoonReflection(
   inout vec3 seaCol,
   vec2 pCss,
@@ -196,7 +261,7 @@ void applySeaMoonReflection(
   float phase
 ) {
   if (night < 0.01 || uMoonPos.z < 4.0) return;
-  float waterVis = smoothstep(26.0, 90.0, depth);
+  float waterVis = smoothstep(28.0, 95.0, depth);
   if (waterVis < 0.004) return;
 
   float mRad = uMoonPos.z;
@@ -209,7 +274,7 @@ void applySeaMoonReflection(
   float illumFrac = 0.5 - 0.5 * cos(moonTheta);
   float phaseGlow = mix(0.24, 1.0, pow(max(0.0001, illumFrac), 0.62));
 
-  // Specular wave-glitter corridor strictly along -LIGHT = (+0.60, +0.80)
+  // Specular silver glitter corridor strictly along -LIGHT = (+0.60, +0.80)
   vec2 incDir  = normalize(-LIGHT);
   vec2 incPerp = vec2(-incDir.y, incDir.x);
   vec2 trackRel = pCss - uMoonPos.xy;
@@ -222,7 +287,6 @@ void applySeaMoonReflection(
   float crestSpark = pow(0.5 + 0.5 * sin(dot(pCss, incDir) * 0.34 - t * 2.5 + fDisp.x * 6.2 + swell * 2.0), 4.0);
   seaCol += vec3(0.84, 0.94, 0.99) * trackEnv * (0.30 * crestSpark) * phaseGlow * night * waterVis;
 
-  // Vertically-mirrored wave-sliced 3D lunar disc
   float disc = smoothstep(3.6, -2.4, dO);
   if (disc > 0.002) {
     vec2 mLocal = vec2(mp.x, -mp.y) / max(1.0, mRad);
@@ -257,207 +321,249 @@ void main() {
   vec2 pCss = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / max(0.5, uDpr);
   vec2 screenUv = pCss / max(vec2(1.0), viewCss);
 
-  // Mood-graded watercolor palette
-  vec3 seaDeep    = mix(mix(D_SEA_DEEP,    S_SEA_DEEP,    uSunset), N_SEA_DEEP,    uNight);
-  vec3 seaMid     = mix(mix(D_SEA_MID,     S_SEA_MID,     uSunset), N_SEA_MID,     uNight);
-  vec3 seaShallow = mix(mix(D_SEA_SHALLOW, S_SEA_SHALLOW, uSunset), N_SEA_SHALLOW, uNight);
-  vec3 seaGlass   = mix(mix(D_SEA_GLASS,   S_SEA_GLASS,   uSunset), N_SEA_GLASS,   uNight);
-  vec3 sandDry    = mix(mix(D_SAND_DRY,    S_SAND_DRY,    uSunset), N_SAND_DRY,    uNight);
-  vec3 sandWet    = mix(mix(D_SAND_WET,    S_SAND_WET,    uSunset), N_SAND_WET,    uNight);
-  vec3 foamCol    = mix(mix(D_FOAM,        S_FOAM,        uSunset), N_FOAM,        uNight);
+  // Mood-graded physical watercolor tones
+  vec3 seaDeep  = mix(mix(D_SEA_DEEP,  S_SEA_DEEP,  uSunset), N_SEA_DEEP,  uNight);
+  vec3 seaCerul = mix(mix(D_SEA_CERUL, S_SEA_CERUL, uSunset), N_SEA_CERUL, uNight);
+  vec3 seaTurq  = mix(mix(D_SEA_TURQ,  S_SEA_TURQ,  uSunset), N_SEA_TURQ,  uNight);
+  vec3 sandDry  = mix(mix(D_SAND_DRY,  S_SAND_DRY,  uSunset), N_SAND_DRY,  uNight);
+  vec3 sandWet  = mix(mix(D_SAND_WET,  S_SAND_WET,  uSunset), N_SAND_WET,  uNight);
+  vec3 foamCol  = mix(mix(D_FOAM,      S_FOAM,      uSunset), N_FOAM,      uNight);
 
-  // Authentic cold-press Arches watercolor paper tooth
   vec4 nMacro = texN(pCss + vec2(uSeed * 17.0), 0.0012);
   vec4 nMid   = texN(pCss + vec2(-uSeed * 9.0, uSeed * 13.0), 0.0044);
   vec4 nPaper = texN(pCss, 0.032);
   vec4 nFine  = texN(pCss + vec2(41.3, 17.9), 0.068);
   float paperTooth = (nPaper.b - 0.5) * 0.65 + (nFine.b - 0.5) * 0.35;
 
-  // Unified coastline SDF: smooth union of natural diagonal cove + adaptive desktop icon lagoons!
+  // Unified coastline SDF: smooth organic cove union of natural bay + desktop icon lagoons
   float baySdf = evalNaturalBaySdf(pCss, viewCss);
   float rawSdf = baySdf;
   if (uAdaptive >= 0.5) {
     float iconSdf = sampleField(pCss);
-    rawSdf = smin(iconSdf, baySdf, 36.0);
+    rawSdf = smin(iconSdf, baySdf, 42.0);
   }
   float shoreWarp = evalShoreWarp(pCss);
   float sShore = rawSdf + shoreWarp;
 
-  // Organic ocean fluid advection
+  // Organic fluid currents + true 3D directional ocean swell heightfield & slope along LIGHT!
   vec3 fluid = evalOceanFluid(pCss, uWaveTime);
   vec2 fDisp = fluid.xy;
   float swell = fluid.z;
 
-  // ---- 1. Asymmetric Shoreline Swash & Wet-Sand Drying Physics ----
-  // Wave surges eagerly up the beach then recedes slowly, leaving damp golden sand that gradually dries!
-  float alongPhase = nMacro.g * 2.6 + nMid.r * 1.15;
-  float swashT = uWaveTime * 0.72 + alongPhase;
-  float swashCycle = fract(swashT / TAU);
-  // Smooth asymmetric surge (0..0.34 fast push up beach, 0.34..1.0 slow gravitational backwash!)
-  float surgeUp = smoothstep(0.0, 0.32, swashCycle);
-  float retreat = 1.0 - smoothstep(0.32, 0.96, swashCycle);
-  float swashEnv = surgeUp * retreat;
-  float swashReach = mix(-10.0, 28.0, swashEnv) + swell * 4.5;
+  float hWave0 = evalOceanHeight(pCss, uWaveTime);
+  float hWaveL = evalOceanHeight(pCss + LIGHT * 7.5, uWaveTime);
+  float hWaveX = evalOceanHeight(pCss + vec2(6.0, 0.0), uWaveTime);
+  float hWaveY = evalOceanHeight(pCss + vec2(0.0, 6.0), uWaveTime);
+  float waveLit = clamp((hWave0 - hWaveL) * 4.8, -1.0, 1.0);
+  vec2 waveGrad = vec2(hWaveX - hWave0, hWaveY - hWave0);
 
-  // Wetness memory lags behind the retreating wave so recently flooded sand stays richly darkened & dries smoothly
-  float wetDecay = 1.0 - smoothstep(0.28, 0.98, swashCycle);
-  float wetZoneEdge = mix(10.0, 34.0, pow(max(0.0001, wetDecay), 0.45));
-  float wetSandMask = 1.0 - smoothstep(wetZoneEdge - 14.0, wetZoneEdge + 8.0, sShore);
+  // ---- 1. Asymmetric Shoreline Swash & Slow-Drying Wet Beach Sand Physics ----
+  // Two slightly offset coastal wave rhythms make shoreline surges feel genuinely organic & non-robotic!
+  float alongMod = nMacro.g * 3.1 + nMid.r * 1.1 + dot(pCss, SWELL_PRP) * 0.0038;
+  float cycA = fract((uWaveTime * 0.62 + alongMod) / TAU);
+  float cycB = fract((uWaveTime * 0.41 + alongMod * 0.68 + 1.9) / TAU);
 
-  // ---- 2. Hand-Painted Golden Beach Sand (Dry + Dynamic Wet Swash Zone) ----
-  vec3 rawSand = sampleSandArt(pCss);
-  // Normalize painted sand to target mood palette while keeping its rich hand-painted granulation
-  vec3 sandArt = sandDry * clamp(rawSand / vec3(0.955, 0.915, 0.795), 0.72, 1.24);
-  // Subtle dry-sand micro-stipple & sunlit dune swell
-  float sandSwell = (nMacro.r - 0.5) * 0.045 + (nFine.r - 0.5) * 0.025;
-  sandArt *= 1.0 + sandSwell;
-  // Darken flooded/recently-washed sand with rich damp watercolor wash
-  vec3 dampSand = mix(sandArt * 0.78, sandWet, 0.52);
-  vec3 beachCol = mix(sandArt, dampSand, wetSandMask * 0.88);
-  // Delicate subtle sunlit damp sheen right behind the retreating foam tongue
-  float dampGlint = smoothstep(wetZoneEdge - 18.0, wetZoneEdge - 3.0, sShore) * wetSandMask * (1.0 - uNight * 0.55);
-  beachCol += mix(vec3(0.10, 0.09, 0.07), vec3(0.14, 0.10, 0.08), uSunset) * dampGlint * (0.45 + 0.55 * wetDecay);
+  // Fast energetic surge up the beach (0..0.30), smooth gravity backwash (0.30..0.95)
+  float surgeA = smoothstep(0.0, 0.28, cycA) * (1.0 - smoothstep(0.28, 0.94, cycA));
+  float surgeB = smoothstep(0.0, 0.30, cycB) * (1.0 - smoothstep(0.30, 0.92, cycB));
+  float swashEnv = max(surgeA, surgeB * 0.78);
+  float swashScallop = (nMid.g - 0.5) * 14.0 + (nMacro.b - 0.5) * 18.0;
+  float swashReach = mix(-14.0, 32.0, swashEnv) + swashScallop * 0.55 + swell * 4.0;
 
-  // ---- 3. 3-Zone Tropical Watercolor Ocean + Submerged Sea Turtles ----
+  // Slow-drying wet sand memory behind max high-water reach!
+  float wetMemA = 1.0 - smoothstep(0.25, 0.99, cycA);
+  float wetMemB = 1.0 - smoothstep(0.27, 0.99, cycB);
+  float wetMem  = max(wetMemA, wetMemB * 0.85);
+  float wetHighMark = mix(14.0, 42.0, pow(max(0.0001, wetMem), 0.42)) + swashScallop * 0.45;
+  float wetSandMask = 1.0 - smoothstep(wetHighMark - 14.0, wetHighMark + 9.0, sShore);
+
+  // ---- 2. Hand-Painted Golden Beach Sand (Wind Ripples + Wet Swash Darkening + Water-Lip Shadow!) ----
+  // Slight wave-refraction UV offset when viewed through shallow water!
   float waterDepth = swashReach - sShore;
-  float waterMask = smoothstep(-2.4, 3.2, waterDepth);
+  float refractAmt = smoothstep(0.0, 26.0, waterDepth) * (1.0 - smoothstep(85.0, 175.0, waterDepth));
+  vec2 sandSamplePos = pCss + waveGrad * 68.0 * refractAmt;
 
-  // Sample real hand-painted cobalt/cerulean wet-on-wet watercolor ocean texture
+  vec3 rawSand = sampleSandArt(sandSamplePos);
+  vec3 sandArt = sandDry * clamp(rawSand / vec3(0.955, 0.915, 0.795), 0.74, 1.22);
+
+  // Gentle wind-sculpted dry sand dune ripples lit softly along LIGHT=(-0.60,-0.80)
+  float sAlong = dot(pCss, vec2(0.55, 0.835));
+  float sCross = dot(pCss, vec2(-0.835, 0.55));
+  float sandRip0 = texN(vec2(sAlong * 0.0075, sCross * 0.0022), 1.0).r;
+  float sandRipL = texN(vec2((sAlong + dot(LIGHT, vec2(0.55, 0.835)) * 8.0) * 0.0075, sCross * 0.0022), 1.0).r;
+  float sandRelief = clamp((sandRip0 - sandRipL) * 3.8, -1.0, 1.0) * smoothstep(26.0, 90.0, sShore);
+  sandArt *= 1.0 + sandRelief * 0.048 + (nFine.r - 0.5) * 0.028;
+
+  // Damp saturated golden-amber sand in recently-washed zone
+  vec3 dampSand = mix(sandArt * 0.74, sandWet, 0.58);
+  vec3 beachCol = mix(sandArt, dampSand, wetSandMask * 0.90);
+
+  // Soft wet-sand sky reflection glaze right behind the retreating water tongue
+  float wetSheen = smoothstep(wetHighMark - 22.0, wetHighMark - 4.0, sShore) * wetSandMask * (0.45 + 0.55 * wetMem);
+  vec3 skyGlaze = mix(mix(vec3(0.76, 0.91, 0.96), vec3(0.98, 0.78, 0.68), uSunset), vec3(0.28, 0.42, 0.62), uNight);
+  beachCol = mix(beachCol, mix(beachCol, skyGlaze, 0.24), wetSheen * 0.65);
+
+  // #1 Realism Secret: crisp 3-5px dark refraction contact shadow cast by the advancing water lip onto wet sand!
+  float lipShadow = exp(-pow((waterDepth + 2.8) / 3.4, 2.0)) * smoothstep(-9.0, -0.2, waterDepth);
+  beachCol *= 1.0 - lipShadow * mix(0.22, 0.14, uNight);
+
+  // ---- 3. Physical Beer-Lambert Tropical Watercolor Ocean + Refracted Seabed + Submerged Turtles ----
+  float waterMask = smoothstep(-1.4, 2.2, waterDepth);
+  float posDepth = max(0.0, waterDepth);
+
+  // True exponential Beer-Lambert spectral absorption through clear tropical seawater!
+  // Red absorbs fastest (~28px -> golden sand turns luminous aqua), Green next (~105px -> vivid cerulean),
+  // Blue penetrates deepest (~240px -> velvety deep cobalt-Prussian!)
+  vec3 transmittance = exp(-posDepth * vec3(0.030, 0.0098, 0.0042));
+  // Scattered volume watercolor body color deepens smoothly from turquoise -> electric cerulean -> deep cobalt
+  vec3 bodyScatter = mix(seaTurq, seaCerul, smoothstep(22.0, 118.0, posDepth));
+  bodyScatter = mix(bodyScatter, seaDeep, smoothstep(105.0, 275.0, posDepth));
+
+  // Real hand-painted cobalt-cerulean wet-on-wet watercolor pigment depth from uSeaTex
   vec3 paintedSea = sampleSeaArt(pCss, fDisp, uWaveTime);
-  float seaBrushLum = dot(paintedSea, vec3(0.24, 0.48, 0.28));
-
-  // Beer-Lambert depth color absorption: crystal glass shallows -> turquoise -> electric cerulean -> deep cobalt!
-  float tShallow = smoothstep(0.0, 52.0, waterDepth);
-  float tMid     = smoothstep(42.0, 148.0, waterDepth);
-  float tDeep    = smoothstep(135.0, 290.0, waterDepth);
-
-  vec3 waterTone = mix(seaGlass, seaShallow, tShallow);
-  waterTone = mix(waterTone, seaMid, tMid);
-  waterTone = mix(waterTone, seaDeep, tDeep);
-
-  // Blend authentic watercolor brush pigment variation from uSeaTex strongly into mid & deep ocean
   vec3 gradedPaintedSea = mix(
-    mix(paintedSea, paintedSea * vec3(1.12, 0.78, 0.86) + vec3(0.08, 0.03, 0.06), uSunset * 0.80),
-    paintedSea * vec3(0.22, 0.34, 0.52) + vec3(0.008, 0.022, 0.068),
+    mix(paintedSea, paintedSea * vec3(1.12, 0.78, 0.86) + vec3(0.06, 0.02, 0.05), uSunset * 0.80),
+    paintedSea * vec3(0.20, 0.34, 0.54) + vec3(0.006, 0.018, 0.058),
     uNight * 0.88
   );
-  vec3 seaCol = mix(waterTone * (0.86 + 0.28 * seaBrushLum), mix(waterTone, gradedPaintedSea, 0.62), smoothstep(32.0, 155.0, waterDepth));
+  // Harmonize watercolor brushwork into deep & cerulean volumes (preserves authentic matte watercolor texture!)
+  float paintWeight = smoothstep(26.0, 140.0, posDepth) * 0.52;
+  vec3 waterVolume = mix(bodyScatter, mix(bodyScatter, gradedPaintedSea, 0.72), paintWeight);
 
-  // Translucent glass-water visibility right at the shallow sandy edge (golden sand glows through aqua water!)
-  float sandSeeThrough = exp(-max(0.0, waterDepth) / 28.0);
-  seaCol = mix(seaCol, mix(dampSand, seaGlass, 0.34), sandSeeThrough * 0.78);
-
-  // Sunlit underwater caustics shimmering across shallow & mid-shallow turquoise seabed
-  float causticZone = smoothstep(4.0, 22.0, waterDepth) * (1.0 - smoothstep(68.0, 145.0, waterDepth));
+  // Refracted golden seabed sand visible through translucent shallows + sunlit Voronoi caustics!
+  vec3 seabedCol = dampSand;
+  float causticZone = smoothstep(3.0, 22.0, posDepth) * (1.0 - smoothstep(75.0, 165.0, posDepth));
+  float caust = 0.0;
   if (causticZone > 0.005) {
-    float caust = evalCaustics(pCss, fDisp, uWaveTime);
-    vec3 caustCol = mix(mix(vec3(0.85, 0.99, 0.96), vec3(1.0, 0.86, 0.72), uSunset), vec3(0.40, 0.75, 0.92), uNight);
-    seaCol += caustCol * caust * causticZone * mix(0.22, 0.08, uNight);
+    caust = evalSunCaustics(pCss, fDisp, uWaveTime);
+    vec3 caustTint = mix(mix(vec3(0.95, 1.00, 0.94), vec3(1.00, 0.84, 0.68), uSunset), vec3(0.38, 0.72, 0.90), uNight);
+    seabedCol += caustTint * caust * causticZone * mix(0.32, 0.10, uNight);
   }
 
-  // Composite SUBMERGED Sea Turtles (+ soft seabed shadow) UNDER the turquoise water & UNDER breaking white foam!
-  vec4 underSample = texture(uUnderTex, screenUv);
-  if (underSample.a > 0.004 && waterDepth > 6.0) {
+  // Composite SUBMERGED Sea Turtles (+ seabed shadow) onto the refracted seabed BEFORE Beer-Lambert absorption!
+  // -> Turtles genuinely sit UNDER translucent turquoise water, with sunlit caustics rippling across their shell!
+  vec4 underSample = texture(uUnderTex, screenUv + waveGrad * 0.0045);
+  if (underSample.a > 0.004 && posDepth > 6.0) {
     vec3 uCol = clamp(underSample.rgb / underSample.a, 0.0, 1.0);
-    // Tint turtle naturally by water depth so it truly sits submerged beneath clear tropical water!
-    float submergeDepth = clamp((waterDepth - 14.0) / 170.0, 0.16, 0.72);
-    vec3 tintedTurtle = mix(uCol, mix(seaShallow, seaMid, submergeDepth), 0.30 + submergeDepth * 0.38);
-    // Mood-grade turtle gently
-    tintedTurtle = mix(tintedTurtle, tintedTurtle * vec3(1.02, 0.84, 0.78), uSunset * 0.65);
-    tintedTurtle = mix(tintedTurtle, tintedTurtle * vec3(0.32, 0.50, 0.66), uNight * 0.82);
-    float visMask = smoothstep(8.0, 26.0, waterDepth) * (1.0 - smoothstep(185.0, 310.0, waterDepth) * 0.45);
-    seaCol = mix(seaCol, tintedTurtle, underSample.a * visMask * 0.88);
+    // Sunlit underwater caustics dance gently across the turtle's submerged emerald shell!
+    uCol += vec3(0.75, 0.98, 0.92) * caust * causticZone * mix(0.24, 0.06, uNight);
+    uCol = mix(uCol, uCol * vec3(1.02, 0.84, 0.78), uSunset * 0.68);
+    uCol = mix(uCol, uCol * vec3(0.30, 0.48, 0.65), uNight * 0.82);
+    float turtleVis = smoothstep(8.0, 24.0, posDepth) * (1.0 - smoothstep(175.0, 295.0, posDepth) * 0.55);
+    seabedCol = mix(seabedCol, uCol, underSample.a * turtleVis * 0.92);
   }
 
-  // Reflected 3D Astronomical Moon Disc & silver glitter path on open deep ocean (Night)
-  applySeaMoonReflection(seaCol, pCss, fDisp, swell, max(0.0, waterDepth), uWaveTime, uNight, uMoonPhase);
+  // Physical Beer-Lambert combination: transmitted refracted seabed + scattered tropical water volume!
+  vec3 seaCol = seabedCol * transmittance + waterVolume * (1.0 - transmittance);
 
-  // Subtle matte white gouache sun-flecks sparkling on deep cobalt swells (exact detail from painting!)
-  float seaSpark = evalOceanSparkles(pCss, uWaveTime, fDisp, max(0.0, waterDepth));
+  // True 3D directional ocean swell shading (sunlit turquoise/cerulean wave crests + rich deep troughs!)
+  float swellVis = smoothstep(14.0, 75.0, posDepth);
+  float crestLit = smoothstep(0.08, 0.88, waveLit) * swellVis;
+  float troughSh = smoothstep(0.08, 0.90, -waveLit) * swellVis;
+  vec3 crestTint = mix(mix(vec3(0.42, 0.86, 0.94), vec3(0.92, 0.68, 0.64), uSunset), vec3(0.24, 0.48, 0.68), uNight);
+  seaCol = mix(seaCol, mix(seaCol, crestTint, 0.36), crestLit * mix(0.55, 0.38, uNight));
+  seaCol *= 1.0 - troughSh * mix(0.24, 0.18, uNight);
+
+  // Reflected 3D Astronomical Moon Disc & shimmering silver glitter path on open ocean (Night)
+  applySeaMoonReflection(seaCol, pCss, fDisp, swell, posDepth, uWaveTime, uNight, uMoonPhase);
+
+  // Subtle matte white gouache sun-flecks popping on sunlit deep cobalt wave crests
+  float seaSpark = evalOceanSparkles(pCss, uWaveTime, fDisp, posDepth, waveLit);
   if (seaSpark > 0.004) {
-    vec3 sparkCol = mix(mix(vec3(0.99, 0.99, 0.97), vec3(1.0, 0.88, 0.78), uSunset), vec3(0.80, 0.94, 1.0), uNight);
-    seaCol = mix(seaCol, sparkCol, seaSpark * mix(0.76, 0.52, uNight));
+    vec3 sparkCol = mix(mix(vec3(0.99, 0.99, 0.97), vec3(1.0, 0.88, 0.78), uSunset), vec3(0.82, 0.95, 1.0), uNight);
+    seaCol = mix(seaCol, sparkCol, seaSpark * mix(0.78, 0.52, uNight));
   }
 
-  // ---- 4. Authentic Hand-Painted LACY WHITE GOUACHE BREAKING WAVES ----
+  // ---- 4. Realistic Breaking Waves & True Voronoi Bubbly Gouache Seafoam Lace ----
+  // Coherent directional swell bends gently as it shoals into shallow water (NO robotic bullseye rings!)
   float totalFoam = 0.0;
   float biolumEnergy = 0.0;
 
-  if (uWaveAmp > 0.01 && waterDepth > -4.0) {
-    float laceWeb = evalFoamLace(pCss, fDisp, uWaveTime, 0.65);
-    float fineLace = evalFoamLace(pCss * 1.45 + vec2(93.0, -47.0), fDisp * 0.8, uWaveTime * 1.15, 0.35);
+  if (uWaveAmp > 0.01 && waterDepth > -3.5) {
+    // Blend directional swell phase (open ocean) smoothly into shoaled shoreline wave phase (near beach)
+    float dirDist = dot(pCss, -SWELL_DIR);
+    float shoalBlend = smoothstep(235.0, 48.0, posDepth);
+    float waveWarp = (nMacro.r - 0.5) * 58.0 + (nMid.b - 0.5) * 24.0 + swell * 10.0;
+    // Non-linear shoaling compression: waves slow & tighten naturally as they approach shallow sand!
+    float compressedDepth = pow(max(0.0, posDepth), 0.86) * 2.15;
+    float waveCoord = mix(dirDist * 0.68 + posDepth * 0.42, compressedDepth, shoalBlend) + waveWarp;
 
-    // A) Primary Swash Lip right along the beach edge (thin crisp bright scalloped gouache ribbon + trailing bubbly web!)
-    float swashEdge = exp(-pow((waterDepth - 2.2) / 4.2, 2.0)) * (0.72 + 0.28 * nMid.g);
-    float swashTrail = smoothstep(0.0, 10.0, waterDepth) * (1.0 - smoothstep(10.0, 44.0, waterDepth))
-                     * laceWeb * (0.52 + 0.48 * swashEnv);
-    float foamSwash = clamp(swashEdge * (0.78 + 0.22 * fineLace) + swashTrail * 0.82, 0.0, 1.0);
+    // Two distinct organic breaking wave zones (mid-surf primary breaker + outer cobalt whitecap)
+    float ph1 = fract(waveCoord / 145.0 + uWaveTime * 0.165);
+    float ph2 = fract((waveCoord * 0.78 + 78.0) / 165.0 + uWaveTime * 0.132);
 
-    // B) Mid-Surf Breaking Wave Train (2 staggered rolling lace breakers marching shoreward through cerulean zone!)
-    float waveWarp = (nMacro.r - 0.5) * 44.0 + (nMid.b - 0.5) * 20.0 + swell * 8.0;
-    float waveSpace = (waterDepth + waveWarp) / 96.0 + uWaveTime * 0.215;
+    // 4A) Crisp scalloped swash foam lip right where clear water meets wet golden sand + receding lacy veil!
+    float swashLip   = exp(-pow((posDepth - 2.6) / 3.2, 2.0)) * (0.68 + 0.32 * nMid.g);
+    float swashVeil  = smoothstep(0.0, 9.0, posDepth) * (1.0 - smoothstep(10.0, 48.0, posDepth)) * (0.45 + 0.55 * swashEnv);
 
-    // Primary breaker band (depth 38..145px) — thick painterly white breaking crest + trailing open lace mesh!
-    float wFrac1 = fract(waveSpace);
-    float crest1 = exp(-pow((wFrac1 - 0.22) / 0.085, 2.0));
-    float laceTail1 = smoothstep(0.20, 0.30, wFrac1) * (1.0 - smoothstep(0.30, 0.72, wFrac1)) * laceWeb;
-    float midZoneMask = smoothstep(24.0, 56.0, waterDepth) * (1.0 - smoothstep(138.0, 210.0, waterDepth));
-    // Crisp dark-cerulean wave-trough shadow immediately in front of the breaking crest for authentic 3D wave height!
-    float troughShadow1 = exp(-pow((wFrac1 - 0.13) / 0.065, 2.0)) * midZoneMask * uWaveAmp;
-    seaCol *= 1.0 - troughShadow1 * 0.18;
+    // 4B) Primary Surf Breaker (breaks organically in cerulean-turquoise transition depth ~42..155px!)
+    float midBand = smoothstep(24.0, 58.0, posDepth) * (1.0 - smoothstep(130.0, 215.0, posDepth));
+    // Asymmetric curling wave crest (sharp white front lip + wide trailing aerated foam field!)
+    float crestFront1 = exp(-pow((ph1 - 0.18) / 0.055, 2.0)) * midBand * (0.55 + 0.45 * nMacro.g);
+    float foamTail1   = smoothstep(0.16, 0.24, ph1) * (1.0 - smoothstep(0.24, 0.68, ph1)) * midBand;
+    // Subtle dark shaded underside directly ahead of the curling crest (gives genuine 3D breaker height!)
+    float curlShadow  = exp(-pow((ph1 - 0.11) / 0.045, 2.0)) * midBand * uWaveAmp;
+    seaCol *= 1.0 - curlShadow * 0.22;
 
-    float foamMid = (crest1 * (0.68 + 0.32 * fineLace) + laceTail1 * 0.88) * midZoneMask;
+    // 4C) Secondary Outer Cobalt Breaker (looser painterly whitecap web in deeper blue water ~125..245px!)
+    float outerBand   = smoothstep(105.0, 162.0, posDepth) * (1.0 - smoothstep(215.0, 310.0, posDepth));
+    float crestFront2 = exp(-pow((ph2 - 0.22) / 0.052, 2.0)) * outerBand * smoothstep(0.28, 0.76, nMacro.b);
+    float foamTail2   = smoothstep(0.20, 0.28, ph2) * (1.0 - smoothstep(0.28, 0.62, ph2)) * outerBand * 0.75;
 
-    // C) Outer Cobalt Swell Breaker (depth 125..245px) — looser lacy gouache whitecaps on deep cobalt water!
-    float wFrac2 = fract(waveSpace * 0.82 + 0.48);
-    float crest2 = exp(-pow((wFrac2 - 0.25) / 0.075, 2.0)) * (0.45 + 0.55 * laceWeb);
-    float laceTail2 = smoothstep(0.24, 0.36, wFrac2) * (1.0 - smoothstep(0.36, 0.68, wFrac2)) * fineLace * 0.65;
-    float outerZoneMask = smoothstep(115.0, 165.0, waterDepth) * (1.0 - smoothstep(215.0, 305.0, waterDepth));
-    float foamOuter = (crest2 * 0.75 + laceTail2 * 0.55) * outerZoneMask * (0.60 + 0.40 * nMacro.g);
+    float laceEnvelope = clamp(swashVeil * 0.85 + foamTail1 * 0.95 + foamTail2 * 0.72, 0.0, 1.0);
+    float solidCrest   = clamp(swashLip * 0.92 + crestFront1 * 0.94 + crestFront2 * 0.70, 0.0, 1.0);
 
-    totalFoam = clamp((foamSwash * 0.94 + foamMid * 0.92 + foamOuter * 0.72) * uWaveAmp, 0.0, 1.0);
-    // Paper-tooth matte gouache modulation (feels painted on textured paper, zero smooth plastic!)
+    // Only evaluate Voronoi bubble web where foam is actually present -> blazing 60 FPS!
+    float vorLace = 0.0;
+    if (laceEnvelope > 0.015 || solidCrest > 0.04) {
+      vorLace = evalVoronoiFoamLace(pCss, fDisp, uWaveTime, clamp(laceEnvelope + solidCrest * 0.5, 0.0, 1.0));
+    }
+
+    // Crisp opaque gouache foam front + open lacy webbed foam trails revealing electric blue pools inside!
+    float foamFinal = max(solidCrest * (0.64 + 0.36 * vorLace), laceEnvelope * vorLace * 0.96);
+    totalFoam = clamp(foamFinal * uWaveAmp, 0.0, 1.0);
+    // Matte cold-press paper texture tooth on gouache foam
     totalFoam *= 0.88 + 0.12 * nPaper.r;
 
-    // Bioluminescent plankton agitation peaks strictly on active breaking wave crests & swash foam!
-    biolumEnergy = clamp((swashEdge * 0.95 + crest1 * midZoneMask * 1.10 + laceTail1 * midZoneMask * 0.65 + crest2 * outerZoneMask * 0.55) * uWaveAmp, 0.0, 1.0);
+    // Bioluminescence peaks sharply on active turbulent breaking crests & frothy bubble edges!
+    biolumEnergy = clamp((swashLip * 0.95 + crestFront1 * 1.15 + foamTail1 * vorLace * 0.85 + crestFront2 * 0.75) * uWaveAmp, 0.0, 1.0);
   }
 
-  // Combine beach & ocean cleanly
+  // Seamless shore transition (wet golden beach <-> crystal glass ocean)
   vec3 col = mix(beachCol, seaCol, waterMask);
 
-  // Paint matte white gouache foam waves over ocean & swash edge
-  if (totalFoam > 0.004) {
-    vec3 litFoam = foamCol * (1.0 + paperTooth * 0.035);
-    col = mix(col, litFoam, smoothstep(0.05, 0.88, totalFoam) * mix(0.95, 0.82, uNight));
+  // Composite crisp matte white gouache lace seafoam over water & swash zone
+  if (totalFoam > 0.005) {
+    vec3 litFoam = foamCol * (1.0 + paperTooth * 0.032);
+    // Subtle soft cool-aqua underside tint on thin lacy foam edges for painterly integration
+    vec3 foamEdgeCol = mix(seaTurq, litFoam, smoothstep(0.12, 0.68, totalFoam));
+    col = mix(col, foamEdgeCol, smoothstep(0.06, 0.86, totalFoam) * mix(0.96, 0.84, uNight));
   }
 
-  // Nighttime Bioluminescent Plankton Glow along breaking waves & foam edges!
+  // Nighttime Bioluminescent Plankton Glow strictly along turbulent breaking crests & Voronoi bubble webs!
   if (uNight > 0.01 && uBiolum > 0.01 && biolumEnergy > 0.01) {
-    float bioShimmer = 0.72 + 0.28 * texN(pCss + vec2(uWaveTime * 14.0, -uWaveTime * 10.0), 0.0085).r;
-    vec3 bioCore = vec3(0.18, 0.92, 1.00);
-    vec3 bioHalo = vec3(0.06, 0.55, 0.96);
-    vec3 bioCol  = mix(bioHalo, bioCore, smoothstep(0.25, 0.85, biolumEnergy));
-    col += bioCol * pow(biolumEnergy, 1.25) * bioShimmer * uNight * uBiolum * 0.72;
+    float bioShimmer = 0.70 + 0.30 * texN(pCss + vec2(uWaveTime * 14.0, -uWaveTime * 10.0), 0.0085).r;
+    vec3 bioCore = vec3(0.20, 0.94, 1.00);
+    vec3 bioHalo = vec3(0.05, 0.56, 0.96);
+    vec3 bioCol  = mix(bioHalo, bioCore, smoothstep(0.24, 0.84, biolumEnergy));
+    col += bioCol * pow(biolumEnergy, 1.25) * bioShimmer * uNight * uBiolum * 0.74;
   }
 
   // ---- 5. Hand-Painted Surface Actors (Floating Surfboards, Foam Wakes & Dry-Sand Starfish) ----
   vec4 surfSample = texture(uSurfaceTex, screenUv);
   if (surfSample.a > 0.004) {
     vec3 aCol = clamp(surfSample.rgb / surfSample.a, 0.0, 1.0);
-    // Harmonious Day -> Golden Sunset -> Moonlit Night grading on boards & beach props
     vec3 sunsetAct = aCol * vec3(1.03, 0.85, 0.78) + vec3(0.05, 0.015, 0.01) * (1.0 - aCol.b);
     vec3 nightAct  = aCol * vec3(0.38, 0.52, 0.70);
-    // Subtle bioluminescent edge tint on white surfboard wakes at night
-    float isWake = smoothstep(0.84, 0.96, min(aCol.r, min(aCol.g, aCol.b))) * smoothstep(2.0, 20.0, waterDepth);
+    float isWake = smoothstep(0.84, 0.96, min(aCol.r, min(aCol.g, aCol.b))) * smoothstep(2.0, 20.0, posDepth);
     nightAct += vec3(0.16, 0.86, 1.00) * isWake * uBiolum * 0.55;
     aCol = mix(mix(aCol, sunsetAct, uSunset * 0.84), nightAct, uNight * 0.88);
-    aCol *= 1.0 + paperTooth * 0.025;
+    aCol *= 1.0 + paperTooth * 0.024;
     col = mix(col, aCol, surfSample.a);
   }
 
-  // Unified matte cold-press paper texture finish
-  col *= 1.0 + paperTooth * 0.024;
+  // Unified matte cold-press watercolor paper tooth finish
+  col *= 1.0 + paperTooth * 0.022;
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
