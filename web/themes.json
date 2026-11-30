@@ -469,6 +469,127 @@
           ]
         }
       ]
+    },
+    {
+      "id": "jadewave",
+      "page": "jadewave.html",
+      "status": "ready",
+      "name": {
+        "vi": "Sóng Ngọc & Cá Heo",
+        "en": "Jade Wave & Dolphins"
+      },
+      "desc": {
+        "vi": "Bức tường sóng cuộn ngọc bích xuyên sáng vẽ tay kiểu Ghibli với đàn cá heo lướt xuyên lòng sóng và sương muối gió biển.",
+        "en": "Hand-painted Studio Ghibli translucent jade barrel wave with a pod of dolphins gliding inside the glowing surf and windswept spindrift."
+      },
+      "accent": "#1F7A78",
+      "groups": [
+        {
+          "name": { "vi": "Bảo vệ chữ biểu tượng", "en": "Adaptive Icon Contrast" },
+          "params": [
+            {
+              "key": "adaptive",
+              "label": { "vi": "Làm dịu nền sau icon", "en": "Adaptive Glare Shield" },
+              "hint": { "vi": "Tự dịu bọt trắng dưới icon để chữ luôn dễ đọc và đàn cá heo lượn né cụm icon", "en": "Gently softens bright spray behind desktop icons for clear labels while dolphins steer around clusters" },
+              "options": {
+                "vi": ["Tắt", "Bật"],
+                "en": ["Off", "On"]
+              },
+              "default": 1
+            },
+            {
+              "key": "sigma",
+              "label": { "vi": "Vùng đệm quanh icon", "en": "Icon Cushion Size" },
+              "hint": { "vi": "Độ rộng vùng làm dịu tương phản xung quanh cụm icon", "en": "Extent of the contrast-calming cushion around icons" },
+              "min": 42,
+              "max": 160,
+              "step": 1,
+              "default": 74,
+              "unit": "px"
+            }
+          ]
+        },
+        {
+          "name": { "vi": "Sóng ngọc & Không khí biển", "en": "Ocean Wave & Atmosphere" },
+          "params": [
+            {
+              "key": "timeMode",
+              "label": { "vi": "Thời gian trong ngày", "en": "Time of Day" },
+              "hint": { "vi": "Chuyển giữa nắng ngọc bích, hoàng hôn hổ phách, đêm trăng phát quang sinh học hoặc tự động", "en": "Switch between Sunlit Jade Day, Amber-Jade Sunset, Bioluminescent Moonlit Night, or auto clock" },
+              "options": {
+                "vi": ["Ban ngày", "Hoàng hôn", "Ban đêm", "Tự động"],
+                "en": ["Day", "Sunset", "Night", "Auto"]
+              },
+              "default": 0
+            },
+            {
+              "key": "flow",
+              "label": { "vi": "Nhịp sóng & gió biển", "en": "Wave & Breeze Pace" },
+              "hint": { "vi": "Tốc độ chuyển động của lòng sóng, sương muối và đàn cá heo", "en": "Motion speed of the curling wave wall, spindrift mist, and dolphins" },
+              "min": 0,
+              "max": 2.0,
+              "step": 0.05,
+              "default": 1.0,
+              "format": "times"
+            },
+            {
+              "key": "spray",
+              "label": { "vi": "Sương muối đỉnh sóng", "en": "Offshore Spindrift Mist" },
+              "hint": { "vi": "Độ dày làn bụi nước và tia bọt gió thổi ngược từ đỉnh sóng cuộn", "en": "Intensity of feathery ocean mist and spray droplets peeling off the wave crest" },
+              "min": 0,
+              "max": 1.4,
+              "step": 0.05,
+              "default": 0.85,
+              "format": "percent"
+            },
+            {
+              "key": "biolum",
+              "label": { "vi": "Phát quang sinh học (Ban đêm)", "en": "Bioluminescence (Night)" },
+              "hint": { "vi": "Ánh sáng lân tinh xanh lam dọc mép sóng và vệt bơi đàn cá heo ban đêm", "en": "Glowing cyan plankton along the curling wave lip and dolphin wakes at night" },
+              "min": 0,
+              "max": 1.4,
+              "step": 0.05,
+              "default": 0.85,
+              "format": "percent"
+            }
+          ]
+        },
+        {
+          "name": { "vi": "Đàn cá heo trong sóng", "en": "Dolphin Pod" },
+          "params": [
+            {
+              "key": "showDolphins",
+              "label": { "vi": "Hiện đàn cá heo", "en": "Show Dolphin Pod" },
+              "hint": { "vi": "Hiện đàn cá heo lướt xuyên trong lòng bức tường sóng ngọc bích", "en": "Show dolphins gliding smoothly inside the translucent emerald wave wall" },
+              "options": {
+                "vi": ["Ẩn", "Hiện"],
+                "en": ["Hide", "Show"]
+              },
+              "default": 1
+            },
+            {
+              "key": "dolphinCount",
+              "label": { "vi": "Số lượng cá heo", "en": "Pod Size" },
+              "hint": { "vi": "Số chú cá heo bơi ở các lớp nông sâu khác nhau trong lòng sóng", "en": "Number of dolphins swimming at layered depths inside the wave" },
+              "min": 1,
+              "max": 4,
+              "step": 1,
+              "default": 3,
+              "unit": ""
+            },
+            {
+              "key": "showBreach",
+              "label": { "vi": "Cá heo phóng vọt đỉnh sóng", "en": "Playful Crest Breach" },
+              "hint": { "vi": "Thỉnh thoảng một chú cá heo phóng vọt qua đỉnh sóng tạo tia nước bắn", "en": "Occasionally have a playful dolphin leap gracefully out over the wave lip" },
+              "options": {
+                "vi": ["Tắt", "Bật"],
+                "en": ["Off", "On"]
+              },
+              "default": 1
+            }
+          ]
+        }
+      ]
     }
   ]
 }

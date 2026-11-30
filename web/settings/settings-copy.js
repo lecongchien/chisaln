@@ -196,7 +196,8 @@ export const COPY = {
 export const THEME_THUMBS = {
   arctic: './assets/thumb-arctic.jpg?v=bear2',
   skyship: './assets/thumb-skyship.jpg',
-  seatrain: './assets/thumb-seatrain.jpg'
+  seatrain: './assets/thumb-seatrain.jpg',
+  jadewave: './assets/thumb-jadewave.jpg?v=jw1'
 };
 
 export const THEME_SUBTITLES = {
@@ -211,5 +212,9 @@ export const THEME_SUBTITLES = {
   seatrain: {
     vi: 'Biển gương · Ngoài tàu & Trong toa',
     en: 'Mirror sea · Exterior & Cabin view'
+  },
+  jadewave: {
+    vi: 'Sóng cuộn ngọc bích · Đàn cá heo lướt sóng',
+    en: 'Jade barrel wave · Dolphins gliding inside'
   }
 };

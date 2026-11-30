@@ -12,7 +12,7 @@ const hasWebView2 = !!(window.chrome && window.chrome.webview);
 const hasWebKit = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.scream);
 const hasHost = hasWebView2 || hasWebKit;
 const APPEARANCE_KEY = 'scream.ui.appearance';
-const MOON_THEMES = new Set(['seatrain', 'begonia', 'skyship', 'arctic']);
+const MOON_THEMES = new Set(['seatrain', 'begonia', 'skyship', 'arctic', 'jadewave']);
 const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 // Dependent controls: auto-dimmed when parent toggle is OFF, or hidden cleanly per camera viewMode
@@ -23,6 +23,8 @@ const PARAM_DEPS = {
   radius: { parent: 'adaptive', min: 0.5 },
   mischief: { parent: 'showFriends', min: 0.5 },
   showBubbles: { parent: 'showFriends', min: 0.5 },
+  dolphinCount: { parent: 'showDolphins', min: 0.5 },
+  showBreach: { parent: 'showDolphins', min: 0.5 },
   // Sea Railway exterior-only controls (hidden cleanly in Inside Cabin view)
   clouds: { parent: 'viewMode', equals: 0, hide: true },
   ripple: { parent: 'viewMode', equals: 0, hide: true },
