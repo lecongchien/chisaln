@@ -226,23 +226,29 @@ function relocateMoonSpot() {
   moonAnchor.y = Math.round(best.y);
 }
 
-function rebuildAll() {
-  const prevW = W, prevH = H;
+const perf = createPerfGovernor({
+  isPreview,
+  onQualityChange() {
+    dpr = computeRenderDpr(W, H, isPreview, perf.qualityScale);
+    glCanvas.width = Math.max(1, Math.round(W * dpr));
+    glCanvas.height = Math.max(1, Math.round(H * dpr));
+    actors.resize(W, H, dpr);
+  }
+});
+
+function allocResources() {
   W = Math.max(1, window.innerWidth);
   H = Math.max(1, window.innerHeight);
-  dpr = computeRenderDpr(isPreview, W, H, bridge.getQuality());
-  glCanvas.width = Math.round(W * dpr);
-  glCanvas.height = Math.round(H * dpr);
+  dpr = computeRenderDpr(W, H, isPreview, perf.qualityScale);
 
-  field.resize(W, H, SCENE_SEED);
+  glCanvas.width = Math.max(1, Math.round(W * dpr));
+  glCanvas.height = Math.max(1, Math.round(H * dpr));
+
+  field.resize(W, H);
   if (texA) gl.deleteTexture(texA);
   if (texB) gl.deleteTexture(texB);
   texA = createFieldTexture(gl, field.gw, field.gh);
   texB = createFieldTexture(gl, field.gw, field.gh);
-
-  if (!bridge.isHost && (prevW !== W || prevH !== H)) {
-    activeIcons = bridge.layoutDemoIcons(W, H);
-  }
 
   const rects = P.adaptive >= 0.5 ? activeIcons : [];
   const initSdf = field.compute(rects, P.sigma, P.warp, 0.36);
@@ -372,122 +378,113 @@ function renderFrame(t, upload2d = true, forceSync = false) {
   gl.uniform3f(U.uMoonPos, moonAnchor.x, moonAnchor.y, moonAnchor.r);
 
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-  if (!readyNotified) {
-    readyNotified = true;
-    bridge.notifySceneReady();
-  }
   return true;
 }
 
-const perfGov = createPerfGovernor({
-  isPreview,
-  getCanvasSize: () => ({ w: glCanvas.width, h: glCanvas.height }),
-  getBaseFps: () => (isPreview ? 30 : 36),
-  getStaticFps: () => (isPreview ? 24 : 30),
-  onScaleChange: () => {
-    const baseDpr = computeRenderDpr(isPreview, W, H, bridge.getQuality());
-    const nextDpr = Math.max(0.65, baseDpr * perfGov.getDprScale());
-    if (Math.abs(nextDpr - dpr) > 0.04) {
-      dpr = nextDpr;
-      glCanvas.width = Math.round(W * dpr);
-      glCanvas.height = Math.round(H * dpr);
-    }
-  }
-});
-
 function tick(now) {
   requestAnimationFrame(tick);
-  if (paused && !needsInitialSettle) return;
+  if ((perf.isHidden && readyNotified) || (paused && !needsInitialSettle)) {
+    lastRaf = 0;
+    perf.resetTiming();
+    return;
+  }
   if (!ensureProgramReady(false)) return;
 
-  const isTransitioning = curMix < 1.0;
-  const targetFps = perfGov.getTargetFps(isTransitioning);
-  const frameInterval = 1000 / targetFps;
-  if (!needsInitialSettle && lastDraw && now - lastDraw < frameInterval - 1.5) return;
-  lastDraw = now;
+  const targetMood = computeTargetMood();
+  if (!moodInitialized) {
+    sunsetMix = targetMood.sunset;
+    nightMix = targetMood.night;
+    moodInitialized = true;
+  }
+  const moodChanging = Math.abs(targetMood.sunset - sunsetMix) > 0.002
+                    || Math.abs(targetMood.night - nightMix) > 0.002;
+  const minInterval = isPreview ? 15 : perf.targetInterval;
+  if (!needsInitialSettle && lastDraw && now - lastDraw < minInterval) return;
 
-  const dt = lastRaf ? Math.min((now - lastRaf) / 1000, 0.1) : 0.016;
+  const elapsedMs = lastRaf ? (now - lastRaf) : 16.7;
+  const dt = lastRaf ? Math.min(0.05, elapsedMs / 1000) : 0.0167;
   lastRaf = now;
+  lastDraw = now;
+  perf.reportFrame(elapsedMs, now);
   simTime += dt;
   waveTime += dt * Math.max(0.0, P.flow);
 
-  const moodTarget = computeTargetMood();
-  if (!moodInitialized) {
-    sunsetMix = moodTarget.sunset;
-    nightMix = moodTarget.night;
-    moodInitialized = true;
-  } else {
-    const rate = Math.min(1, dt * 1.4);
-    sunsetMix += (moodTarget.sunset - sunsetMix) * rate;
-    nightMix += (moodTarget.night - nightMix) * rate;
+  if (moodChanging) {
+    const k = Math.min(1, dt * 3.0);
+    sunsetMix += (targetMood.sunset - sunsetMix) * k;
+    nightMix += (targetMood.night - nightMix) * k;
+    if (Math.abs(targetMood.sunset - sunsetMix) < 0.002) sunsetMix = targetMood.sunset;
+    if (Math.abs(targetMood.night - nightMix) < 0.002) nightMix = targetMood.night;
   }
 
   if (curMix < 1.0) {
-    const p = Math.min(1, (now - mixStart) / mixDuration);
-    curMix = 1 - Math.pow(1 - p, 3);
+    const rawT = Math.min(1, (now - mixStart) / mixDuration);
+    curMix = 1 - Math.pow(1 - rawT, 3);
   }
 
-  const drawStart = performance.now();
-  renderFrame(simTime, true);
-  perfGov.sampleFrame(performance.now() - drawStart);
-  needsInitialSettle = false;
+  if (renderFrame(simTime, true)) {
+    if (!readyNotified) {
+      readyNotified = true;
+      bridge.notifyReady();
+    }
+    needsInitialSettle = false;
+  }
 }
 
 const bridge = createHostBridge({
-  themeId: 'surf',
-  demoContainer,
-  onIcons(rects, opts = {}) {
-    activeIcons = rects;
-    commitField(opts.animate !== false);
-  },
-  onParams(kv) {
+  onSettings(partial) {
     let fieldDirty = false;
-    for (const [k, raw] of Object.entries(kv)) {
+    for (const [k, v] of Object.entries(partial)) {
       if (!(k in P)) continue;
-      const val = Number(raw);
-      if (!Number.isFinite(val) || P[k] === val) continue;
-      P[k] = val;
-      if (k === 'adaptive' || k === 'sigma' || k === 'warp') fieldDirty = true;
+      const num = Number(v);
+      if (!Number.isFinite(num) || P[k] === num) continue;
+      P[k] = num;
+      if (k === 'sigma' || k === 'warp' || k === 'adaptive') fieldDirty = true;
+      if (k === 'timeMode' && (!moodInitialized || paused)) {
+        const m = computeTargetMood();
+        sunsetMix = m.sunset;
+        nightMix = m.night;
+        moodInitialized = true;
+      }
     }
-    if (fieldDirty) commitField(true);
-    else if (paused) renderFrame(simTime, true);
+    if (fieldDirty) commitField(false);
+    if (paused) renderFrame(simTime, true);
   },
-  onPause(p) {
-    paused = !!p;
-    if (!paused) {
-      lastRaf = 0;
-      lastDraw = 0;
+  onReset() {
+    Object.assign(P, DEFAULTS);
+    commitField(true);
+  },
+  onIcons(mapped) {
+    activeIcons = mapped;
+    commitField(true);
+    needsInitialSettle = true;
+  },
+  onPause(isPaused, iconsSeen) {
+    paused = isPaused;
+    if (paused && iconsSeen) {
+      curMix = 1.0;
+      needsInitialSettle = true;
     }
-  },
-  onQuality() {
-    perfGov.reset();
-    rebuildAll();
-    renderFrame(simTime, true);
   },
   onMoon(cfg) {
     if (!cfg || typeof cfg !== 'object') return;
-    moonCfg = {
-      mode: cfg.mode || 'full',
-      date: cfg.date || moonCfg.date
-    };
+    moonCfg = cfg;
     moonPhase = resolveMoonConfig(moonCfg).phase;
     if (paused) renderFrame(simTime, false);
   },
-  onCaptureFrame(targetCanvas) {
-    renderFrame(simTime, true, true);
-    const ctx = targetCanvas.getContext('2d');
-    if (ctx) ctx.drawImage(glCanvas, 0, 0, targetCanvas.width, targetCanvas.height);
-  }
+  getCanvases: () => ({ glCanvas, overlayCanvas: null }),
+  renderNow: () => renderFrame(simTime, true, true)
 });
 
-let resizeTimer = null;
+moonPhase = resolveMoonConfig(moonCfg).phase;
+activeIcons = bridge.getIcons();
+allocResources();
+bridge.setupStandaloneDemoIcons(demoContainer);
+
 window.addEventListener('resize', () => {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    rebuildAll();
-    renderFrame(simTime, true);
-  }, 110);
+  activeIcons = bridge.getIcons();
+  allocResources();
+  renderFrame(simTime, true);
 });
 
 glCanvas.addEventListener('webglcontextlost', (ev) => {
@@ -496,13 +493,8 @@ glCanvas.addEventListener('webglcontextlost', (ev) => {
 });
 glCanvas.addEventListener('webglcontextrestored', () => {
   paused = false;
-  rebuildAll();
+  activeIcons = bridge.getIcons();
+  allocResources();
 });
 
-moonPhase = resolveMoonConfig(moonCfg).phase;
-rebuildAll();
-if (!bridge.isHost) {
-  activeIcons = bridge.layoutDemoIcons(W, H);
-  commitField(false);
-}
 requestAnimationFrame(tick);
