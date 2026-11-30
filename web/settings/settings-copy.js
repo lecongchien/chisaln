@@ -194,17 +194,12 @@ export const COPY = {
 };
 
 export const THEME_THUMBS = {
-  surf: './assets/thumb-surf.jpg?v=2m2',
   arctic: './assets/thumb-arctic.jpg?v=bear2',
   skyship: './assets/thumb-skyship.jpg',
   seatrain: './assets/thumb-seatrain.jpg'
 };
 
 export const THEME_SUBTITLES = {
-  surf: {
-    vi: 'Nước cạn trong vắt · Vỏ ốc, sỏi cuội & cát ướt',
-    en: 'Crystal 2m shallows · Seashells, pebbles & wet sand'
-  },
   arctic: {
     vi: 'Biển băng ôm icon · Gấu trắng ngủ đông',
     en: 'Glacial sea icons · Sleeping Polar Bear'

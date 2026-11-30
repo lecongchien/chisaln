@@ -473,7 +473,7 @@ namespace Scream.Application
         private void ToggleMeadowNight()
         {
             string activeTheme = _store.Current.Theme;
-            if (activeTheme != "arctic" && activeTheme != "skyship" && activeTheme != "seatrain" && activeTheme != "surf")
+            if (activeTheme != "arctic" && activeTheme != "skyship" && activeTheme != "seatrain")
                 activeTheme = "arctic";
 
             var cur = _store.GetEffectiveParams(activeTheme);
