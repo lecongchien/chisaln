@@ -180,8 +180,8 @@ const sandTex = createPaintTexture(gl, 'assets/surf-sand-tex.webp?v=surf1', [244
 function evalNaturalBaySdfCpu(px, py) {
   const ux = px / Math.max(1, W);
   const uy = py / Math.max(1, H);
-  const coveCurve = Math.sin(ux * 3.4 + 0.65) * 0.068 + Math.cos(ux * 6.2 - 0.9) * 0.024;
-  const shoreY = 0.72 - ux * 0.14 + coveCurve;
+  const coveCurve = Math.sin(ux * 3.2 + 0.50) * 0.055 + Math.cos(ux * 5.8 - 1.10) * 0.018;
+  const shoreY = 0.84 - ux * 0.36 + coveCurve;
   return (uy - shoreY) * H;
 }
 
@@ -189,7 +189,7 @@ function sampleShoreCpu(px, py) {
   const bay = evalNaturalBaySdfCpu(px, py);
   if (P.adaptive < 0.5 || !sdfB) return bay;
   const iconSdf = field.sample(sdfB, px, py);
-  return sminCpu(iconSdf, bay, 36.0);
+  return sminCpu(iconSdf, bay, 48.0);
 }
 
 function sampleShoreGradCpu(px, py) {
