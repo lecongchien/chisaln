@@ -475,22 +475,47 @@
       "page": "alpinelake.html",
       "status": "ready",
       "name": {
-        "vi": "Hồ Núi & Thuyền Nhỏ",
-        "en": "Alpine Mirror Lake"
+        "vi": "Cây Bốn Mùa & Hồ Gương",
+        "en": "Four-Season Tree & Lake"
       },
       "desc": {
-        "vi": "Dãy núi thông phân tầng chân thực soi bóng xuống mặt hồ gương 3D gợn gió tự nhiên, có chiếc thuyền kayak nhỏ chèo êm ngang hồ.",
-        "en": "Photorealistic layered alpine pine peaks reflected across a physically simulated 3D Fresnel mirror lake with a lone kayaker paddling peacefully."
+        "vi": "Cây cổ thụ vẽ tay phong cách Ghibli đổi sắc qua bốn mùa Xuân – Hạ – Thu – Đông soi bóng xuống mặt hồ gương, hoa anh đào, lá thu và tuyết nhẹ nhàng rơi theo gió.",
+        "en": "Hand-painted Studio Ghibli ancient lakeside tree transforming smoothly across Spring, Summer, Autumn, and Winter with falling petals, maple leaves, fireflies, and snow."
       },
-      "accent": "#2E6F9E",
+      "accent": "#C96A8B",
       "groups": [
+        {
+          "name": { "vi": "Cây cổ thụ & Bốn mùa", "en": "Four Seasons & Ancient Tree" },
+          "params": [
+            {
+              "key": "season",
+              "label": { "vi": "Mùa trong năm", "en": "Season" },
+              "hint": { "vi": "Chuyển mượt dáng cây, bầu trời, núi xa và hiệu ứng rơi giữa Xuân (Anh đào), Hạ (Xanh mát), Thu (Lá đỏ), Đông (Tuyết phủ) hoặc tự động theo tháng", "en": "Smoothly morph the tree, sky, distant hills, and falling foliage between Spring Sakura, Summer Emerald, Autumn Maple, Winter Snow, or auto calendar month" },
+              "options": {
+                "vi": ["Xuân", "Hạ", "Thu", "Đông", "Tự động"],
+                "en": ["Spring", "Summer", "Autumn", "Winter", "Auto"]
+              },
+              "default": 0
+            },
+            {
+              "key": "foliageFall",
+              "label": { "vi": "Lá rụng & Hạt mùa", "en": "Falling Leaves & Petals" },
+              "hint": { "vi": "Mật độ cánh hoa anh đào, lá thu, đom đóm đêm hè hoặc bông tuyết rơi từ tán cây xuống mặt hồ (0% để tắt)", "en": "Density of sakura petals, autumn maple leaves, summer fireflies, or winter snow drifting from the tree (0% to disable)" },
+              "min": 0,
+              "max": 1.5,
+              "step": 0.05,
+              "default": 0.85,
+              "format": "percent"
+            }
+          ]
+        },
         {
           "name": { "vi": "Bảo vệ chữ biểu tượng", "en": "Adaptive Icon Contrast" },
           "params": [
             {
               "key": "adaptive",
               "label": { "vi": "Tự dịu mây & lấp lánh sau icon", "en": "Adaptive Sky & Lake Care" },
-              "hint": { "vi": "Mây nhẹ nhàng lách quanh cụm icon và dịu độ chói mặt nước để chữ trắng luôn rõ nét", "en": "Gently parts bright clouds and softens lake glints behind desktop icons for crisp labels" },
+              "hint": { "vi": "Mây nhẹ nhàng lách quanh cụm icon bên trái và dịu độ chói mặt nước để chữ trắng luôn rõ nét", "en": "Gently parts bright clouds and softens lake glints behind desktop icons for crisp labels" },
               "options": {
                 "vi": ["Tắt", "Bật"],
                 "en": ["Off", "On"]
@@ -510,12 +535,12 @@
           ]
         },
         {
-          "name": { "vi": "Bầu trời & Mặt hồ núi", "en": "Alpine Sky & Mirror Lake" },
+          "name": { "vi": "Bầu trời & Mặt hồ Ghibli", "en": "Ghibli Sky & Mirror Lake" },
           "params": [
             {
               "key": "timeMode",
               "label": { "vi": "Thời gian trong ngày", "en": "Time of Day" },
-              "hint": { "vi": "Chuyển giữa trời núi trong xanh, hoàng hôn ráng hồng Alpenglow, đêm sao trăng soi hồ hoặc tự động", "en": "Switch between crisp Alpine Day, rosy Alpenglow Sunset, Starlit Moonlit Night, or auto clock" },
+              "hint": { "vi": "Chuyển giữa ban ngày trong trẻo, hoàng hôn ráng hồng, đêm trăng sao (có đom đóm mùa hè) hoặc tự động", "en": "Switch between bright Day, rosy Alpenglow Sunset, Starlit Moonlit Night (with summer fireflies), or auto clock" },
               "options": {
                 "vi": ["Ban ngày", "Hoàng hôn", "Ban đêm", "Tự động"],
                 "en": ["Day", "Sunset", "Night", "Auto"]
@@ -524,8 +549,8 @@
             },
             {
               "key": "flow",
-              "label": { "vi": "Nhịp gió & chèo thuyền", "en": "Breeze & Paddle Pace" },
-              "hint": { "vi": "Tốc độ mây trôi, sương khe núi, gợn hồ và nhịp chèo thuyền", "en": "Speed of drifting clouds, valley mist, lake ripples, and kayak paddling" },
+              "label": { "vi": "Nhịp gió & cành cây", "en": "Breeze & Sway Pace" },
+              "hint": { "vi": "Tốc độ gió đung đưa cành cây, mây trôi, lá rụng và gợn sóng hồ", "en": "Speed of tree branch sway, drifting clouds, falling leaves, and lake ripples" },
               "min": 0,
               "max": 2.0,
               "step": 0.05,
@@ -534,48 +559,33 @@
             },
             {
               "key": "clouds",
-              "label": { "vi": "Mây trôi sau đỉnh núi", "en": "Drifting Cumulus Clouds" },
-              "hint": { "vi": "Độ dày các cụm mây tích tự nhiên trôi chậm phía sau dãy núi", "en": "Density of sunlit volumetric cumulus clouds gliding behind the mountain peaks" },
+              "label": { "vi": "Mây Ghibli trôi sau núi", "en": "Drifting Ghibli Clouds" },
+              "hint": { "vi": "Độ dày các cụm mây vẽ tay trôi chậm phía sau dãy núi", "en": "Density of hand-painted Ghibli cumulus clouds gliding behind the distant hills" },
               "min": 0,
               "max": 1.2,
               "step": 0.05,
-              "default": 0.72,
+              "default": 0.78,
               "format": "percent"
             },
             {
               "key": "mist",
-              "label": { "vi": "Sương mỏng khe núi", "en": "Alpine Valley Mist" },
-              "hint": { "vi": "Làn sương nhẹ trôi ngang thung lũng giữa các lớp núi", "en": "Delicate translucent mist wisps drifting across the mountain hollows" },
+              "label": { "vi": "Sương mỏng khe núi", "en": "Valley Mist" },
+              "hint": { "vi": "Làn sương màu nước nhẹ trôi ngang thung lũng phía xa", "en": "Delicate translucent mist wisps drifting across the distant mountain hollows" },
               "min": 0,
               "max": 1.2,
               "step": 0.05,
-              "default": 0.45,
+              "default": 0.42,
               "format": "percent"
             },
             {
               "key": "ripple",
-              "label": { "vi": "Độ gợn mặt hồ", "en": "Lake Breeze Ripples" },
+              "label": { "vi": "Độ gợn mặt hồ", "en": "Lake Mirror Ripples" },
               "hint": { "vi": "Từ mặt hồ phẳng như gương tĩnh lặng đến gợn gió ngang lăn tăn", "en": "From glass-still mirror water to crisp horizontal alpine breeze ripples" },
               "min": 0.1,
               "max": 1.5,
               "step": 0.05,
-              "default": 0.85,
+              "default": 0.78,
               "format": "percent"
-            }
-          ]
-        },
-        {
-          "name": { "vi": "Con thuyền trên hồ", "en": "Lone Kayaker" },
-          "params": [
-            {
-              "key": "showKayak",
-              "label": { "vi": "Thuyền kayak chèo êm", "en": "Show Lone Kayaker" },
-              "hint": { "vi": "Hiện chiếc thuyền nhỏ chèo chậm ngang hồ để lại vệt nước chữ V và đèn lồng ấm ban đêm", "en": "Show the lone kayaker paddling serenely across the lake with V-wake ripples and a warm night lantern" },
-              "options": {
-                "vi": ["Ẩn", "Hiện"],
-                "en": ["Hide", "Show"]
-              },
-              "default": 1
             }
           ]
         }
