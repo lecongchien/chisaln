@@ -196,7 +196,8 @@ export const COPY = {
 export const THEME_THUMBS = {
   arctic: './assets/thumb-arctic.jpg?v=bear2',
   skyship: './assets/thumb-skyship.jpg',
-  seatrain: './assets/thumb-seatrain.jpg'
+  seatrain: './assets/thumb-seatrain.jpg',
+  alpinelake: './assets/thumb-alpinelake.jpg?v=al1'
 };
 
 export const THEME_SUBTITLES = {
@@ -211,5 +212,9 @@ export const THEME_SUBTITLES = {
   seatrain: {
     vi: 'Biển gương · Ngoài tàu & Trong toa',
     en: 'Mirror sea · Exterior & Cabin view'
+  },
+  alpinelake: {
+    vi: 'Núi thông soi hồ gương · Thuyền nhỏ chèo êm',
+    en: 'Pine peaks on mirror lake · Lone kayaker'
   }
 };
