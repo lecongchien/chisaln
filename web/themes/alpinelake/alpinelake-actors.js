@@ -17,10 +17,10 @@ const sstep = (e0, e1, x) => {
   return t * t * (3 - 2 * t);
 };
 
-// 1024x1024 atlas: Pose 0 (top half, hull bottom norm 0.691), Pose 1 (bottom half, hull bottom norm 0.678)
+// 1024x1024 backlit telephoto silhouette atlas: Pose 0 (hullBot 0.6934), Pose 1 (hullBot 0.6797)
 const KAYAK_POSES = [
-  { sx: 0, sy: 0,   sw: 1024, sh: 512, hullBot: 0.691 },
-  { sx: 0, sy: 512, sw: 1024, sh: 512, hullBot: 0.678 }
+  { sx: 0, sy: 0,   sw: 1024, sh: 512, hullBot: 0.6934 },
+  { sx: 0, sy: 512, sw: 1024, sh: 512, hullBot: 0.6797 }
 ];
 
 function createDynamicTexture(gl) {
@@ -49,12 +49,12 @@ export function createAlpineLakeActorsController(gl, onReady) {
   let scale = 0.75;
   let lastSimT = 0;
 
-  // Serene lone kayaker state (starts right at the iconic center-right lake composition!)
+  // Serene lone kayaker state (starts right in the iconic open lake reflection corridor!)
   const boat = {
-    u: 0.58,          // normalized x (0..1)
-    v: 0.758,         // normalized y (calmly below horizonY = 0.685!)
+    u: 0.61,          // normalized x (0..1)
+    v: 0.772,         // normalized y (calmly below HORIZON_Y = 0.654!)
     dir: 1,           // +1 gliding rightward, -1 gliding leftward (gentle endless alpine patrol!)
-    speed: 0.0115,    // slow, unhurried meditative pace (~85s across full lake!)
+    speed: 0.0105,    // slow, unhurried meditative telephoto pace (~95s across full lake!)
     strokePhase: 0.4,
     lastHalfCycle: 0,
     wakePoints: [],   // trailing stern V-wake ribbon points
@@ -62,7 +62,7 @@ export function createAlpineLakeActorsController(gl, onReady) {
   };
 
   // Expose live bow-lantern anchor in normalized screen UV for `alpinelake-shader.js`!
-  const lanternAnchor = { x: 0.60, y: 0.758, glow: 0 };
+  const lanternAnchor = { x: 0.62, y: 0.772, glow: 0 };
 
   const img = new Image();
   img.decoding = 'async';
@@ -72,7 +72,7 @@ export function createAlpineLakeActorsController(gl, onReady) {
     onReady?.();
   };
   img.onerror = () => console.warn('[alpinelake] kayak sprite failed to load');
-  img.src = 'assets/alpinelake-kayak.webp?v=al1';
+  img.src = 'assets/alpinelake-kayak.webp?v=al2';
 
   function resize(W, H, dpr = 1) {
     viewW = Math.max(1, W);
@@ -86,7 +86,7 @@ export function createAlpineLakeActorsController(gl, onReady) {
     }
   }
 
-  function drawKayakPose(poseIdx, cx, waterY, drawW, drawH, dir, alpha, mirrored = false, bobY = 0, roll = 0) {
+  function drawKayakPose(poseIdx, cx, waterY, drawW, drawH, dir, alpha, bobY = 0, roll = 0) {
     if (!kayakReady || alpha <= 0.005) return;
     const pose = KAYAK_POSES[poseIdx];
     const hullOffset = (pose.hullBot - 0.5) * drawH;
@@ -94,15 +94,44 @@ export function createAlpineLakeActorsController(gl, onReady) {
     ctx.save();
     ctx.globalAlpha = clamp(alpha, 0, 1);
     ctx.translate(cx, waterY + bobY);
-    if (mirrored) {
-      // Soft horizontally rippled vertical lake reflection directly beneath the hull!
-      ctx.scale(dir, -0.78);
-      ctx.rotate(-roll);
-      ctx.drawImage(kayakImg, pose.sx, pose.sy, pose.sw, pose.sh, -drawW * 0.5, -drawH * 0.5 - hullOffset, drawW, drawH);
-    } else {
-      ctx.scale(dir, 1.0);
-      ctx.rotate(roll);
-      ctx.drawImage(kayakImg, pose.sx, pose.sy, pose.sw, pose.sh, -drawW * 0.5, -drawH * 0.5 - hullOffset, drawW, drawH);
+    ctx.scale(dir, 1.0);
+    ctx.rotate(roll);
+    ctx.drawImage(kayakImg, pose.sx, pose.sy, pose.sw, pose.sh, -drawW * 0.5, -drawH * 0.5 - hullOffset, drawW, drawH);
+    ctx.restore();
+  }
+
+  // Realistic horizontally wave-broken mirrored kayak reflection sliced across lake ripples!
+  function drawWaveBrokenReflection(poseIdx, cx, waterY, drawW, drawH, dir, baseAlpha, flowT, bobY = 0) {
+    if (!kayakReady || baseAlpha <= 0.005) return;
+    const pose = KAYAK_POSES[poseIdx];
+    const slices = 9;
+    const srcBottomY = pose.sy + Math.round(pose.sh * pose.hullBot);
+    const srcTopY    = pose.sy + Math.round(pose.sh * 0.14);
+    const srcSpan    = Math.max(8, srcBottomY - srcTopY);
+    const reflTotalH = drawH * 0.44;
+    const sliceDstH  = reflTotalH / slices;
+
+    ctx.save();
+    for (let s = 0; s < slices; s++) {
+      const f0 = s / slices;
+      const f1 = (s + 1) / slices;
+      // Slice downward from keel (f=0) toward top of paddler/paddle (f=1)
+      const syTop = srcBottomY - f1 * srcSpan;
+      const shSrc = (f1 - f0) * srcSpan;
+      const dyTop = waterY + 1.0 * scale - bobY * 0.35 + f0 * reflTotalH;
+      const rippleShiftX = Math.sin(flowT * 3.1 + s * 1.48) * (0.9 + f0 * 2.8) * scale;
+      const sliceAlpha = baseAlpha * (1.0 - f0 * 0.78) * (0.78 + 0.22 * Math.cos(flowT * 2.6 + s * 2.1));
+
+      ctx.save();
+      ctx.globalAlpha = clamp(sliceAlpha, 0, 1);
+      ctx.translate(cx + rippleShiftX, dyTop + sliceDstH * 0.5);
+      ctx.scale(dir, -1.0);
+      ctx.drawImage(
+        kayakImg,
+        pose.sx, syTop, pose.sw, Math.max(1, shSrc),
+        -drawW * 0.5, -sliceDstH * 0.55, drawW, sliceDstH * 1.15
+      );
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -147,13 +176,13 @@ export function createAlpineLakeActorsController(gl, onReady) {
       boat.wakePoints.length = 0;
     }
 
-    // Authentic miniature peaceful alpine scale (~6.4% of viewport width — matches photo proportions!)
-    const drawW = clamp(cw * 0.064, 52, 118);
+    // Authentic miniature telephoto alpine scale (~5.4% of viewport width — matches real DSLR proportions!)
+    const drawW = clamp(cw * 0.054, 44, 100);
     const drawH = drawW * 0.5;
     const cx = boat.u * cw;
-    const waterY = (boat.v + Math.sin(flowT * 0.35) * 0.004) * ch;
-    const bobY = Math.sin(flowT * 1.65) * 0.85 * scale;
-    const roll = Math.sin(boat.strokePhase) * 0.018 * boat.dir;
+    const waterY = (boat.v + Math.sin(flowT * 0.35) * 0.0035) * ch;
+    const bobY = Math.sin(flowT * 1.65) * 0.65 * scale;
+    const roll = Math.sin(boat.strokePhase) * 0.015 * boat.dir;
 
     // Spawn expanding elliptical paddle-dip ripple ring each half-stroke!
     const halfCycle = Math.floor(boat.strokePhase / Math.PI);
@@ -187,8 +216,8 @@ export function createAlpineLakeActorsController(gl, onReady) {
 
     if (boat.wakePoints.length >= 2) {
       const wakeTint = night > 0.5
-        ? '175, 215, 245'
-        : (sunset > 0.4 ? '255, 216, 178' : '236, 248, 255');
+        ? '165, 206, 238'
+        : (sunset > 0.4 ? '248, 204, 168' : '226, 240, 250');
 
       for (const side of [-1, 1]) {
         for (let i = 1; i < boat.wakePoints.length; i++) {
@@ -196,22 +225,22 @@ export function createAlpineLakeActorsController(gl, onReady) {
           const p1 = boat.wakePoints[i];
           const lf = 1.0 - p1.age / 5.8;
           if (lf <= 0.01) continue;
-          // Perspective-foreshortened V spread (wider horizontally, compressed vertically!)
-          const spread0 = (1.5 + p0.age * 4.2) * scale * side;
-          const spread1 = (1.5 + p1.age * 4.2) * scale * side;
-          const a = lf * lf * (side > 0 ? 0.34 : 0.22);
+          // Perspective-foreshortened subtle Kelvin V-wake sheen
+          const spread0 = (1.2 + p0.age * 3.8) * scale * side;
+          const spread1 = (1.2 + p1.age * 3.8) * scale * side;
+          const a = lf * lf * (side > 0 ? 0.24 : 0.15);
           ctx.strokeStyle = `rgba(${wakeTint}, ${a.toFixed(3)})`;
-          ctx.lineWidth = Math.max(0.8, (1.4 + (1 - lf) * 1.6) * scale);
+          ctx.lineWidth = Math.max(0.7, (1.1 + (1 - lf) * 1.4) * scale);
           ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y + spread0 * 0.42);
-          ctx.lineTo(p1.x, p1.y + spread1 * 0.42);
+          ctx.moveTo(p0.x, p0.y + spread0 * 0.36);
+          ctx.lineTo(p1.x, p1.y + spread1 * 0.36);
           ctx.stroke();
         }
       }
     }
 
     // ---- 2. Draw Expanding Elliptical Paddle-Dip Ripples ----
-    const ringTint = night > 0.5 ? '170, 216, 248' : (sunset > 0.4 ? '255, 214, 172' : '242, 250, 255');
+    const ringTint = night > 0.5 ? '160, 208, 242' : (sunset > 0.4 ? '252, 208, 168' : '232, 244, 252');
     for (let i = boat.paddleRings.length - 1; i >= 0; i--) {
       const r = boat.paddleRings[i];
       r.age += fDt;
@@ -221,41 +250,40 @@ export function createAlpineLakeActorsController(gl, onReady) {
       }
       const p = r.age / r.life;
       const lf = 1.0 - p;
-      const rx = (5.0 + p * 26.0) * scale;
-      const ry = rx * 0.22; // perspective-flat horizontal water ellipse!
-      ctx.strokeStyle = `rgba(${ringTint}, ${(lf * lf * 0.44).toFixed(3)})`;
-      ctx.lineWidth = Math.max(0.8, 1.35 * scale * lf);
+      const rx = (4.2 + p * 22.0) * scale;
+      const ry = rx * 0.19; // tight telephoto horizontal water ellipse!
+      ctx.strokeStyle = `rgba(${ringTint}, ${(lf * lf * 0.34).toFixed(3)})`;
+      ctx.lineWidth = Math.max(0.7, 1.15 * scale * lf);
       ctx.beginPath();
       ctx.ellipse(r.x, r.y, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // ---- 3. Draw Mirrored Rippled Lake Reflection + Crisp Kayaker (2-Pose Stroke Blend) ----
+    // ---- 3. Draw Wave-Broken Mirrored Lake Reflection + Crisp Backlit Kayaker (2-Pose Blend) ----
     const strokeOsc = 0.5 + 0.5 * Math.sin(boat.strokePhase);
     const blend = sstep(0.32, 0.68, strokeOsc);
 
-    // Subtle soft horizontal mirror reflection slices directly below the kayak hull
-    const reflAlpha = mixNum(0.38, 0.26, night);
-    const reflWaveShift = Math.sin(flowT * 2.4) * 1.4 * scale;
+    // Horizontally wave-sliced dark silhouette reflection directly below hull
+    const reflAlpha = mixNum(0.46, 0.30, night);
     if (blend < 0.99) {
-      drawKayakPose(0, cx + reflWaveShift, waterY + 2.0 * scale, drawW, drawH, boat.dir, reflAlpha * (1.0 - blend), true, -bobY * 0.5, roll);
+      drawWaveBrokenReflection(0, cx, waterY, drawW, drawH, boat.dir, reflAlpha * (1.0 - blend), flowT, bobY);
     }
     if (blend > 0.01) {
-      drawKayakPose(1, cx + reflWaveShift, waterY + 2.0 * scale, drawW, drawH, boat.dir, reflAlpha * blend, true, -bobY * 0.5, roll);
+      drawWaveBrokenReflection(1, cx, waterY, drawW, drawH, boat.dir, reflAlpha * blend, flowT, bobY);
     }
 
-    // Crisp dark hull contact waterline crease
-    ctx.fillStyle = 'rgba(12, 26, 44, 0.42)';
+    // Subtle dark waterline contact crease directly beneath keel
+    ctx.fillStyle = 'rgba(10, 22, 36, 0.48)';
     ctx.beginPath();
-    ctx.ellipse(cx, waterY + 0.8 * scale, drawW * 0.42, 1.8 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, waterY + 0.6 * scale, drawW * 0.40, 1.4 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Main kayaker sprite (snappy Ghibli 2-pose paddle dip)
+    // Main backlit kayaker silhouette (smooth 2-pose double-blade stroke)
     if (blend < 0.99) {
-      drawKayakPose(0, cx, waterY, drawW, drawH, boat.dir, 1.0 - blend, false, bobY, roll);
+      drawKayakPose(0, cx, waterY, drawW, drawH, boat.dir, 1.0 - blend, bobY, roll);
     }
     if (blend > 0.01) {
-      drawKayakPose(1, cx, waterY, drawW, drawH, boat.dir, blend, false, bobY, roll);
+      drawKayakPose(1, cx, waterY, drawW, drawH, boat.dir, blend, bobY, roll);
     }
 
     // ---- 4. Warm Amber Bow Lantern at Sunset & Night (Pure When Marnie Was There Magic!) ----

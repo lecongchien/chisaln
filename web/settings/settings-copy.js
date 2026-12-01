@@ -197,7 +197,7 @@ export const THEME_THUMBS = {
   arctic: './assets/thumb-arctic.jpg?v=bear2',
   skyship: './assets/thumb-skyship.jpg',
   seatrain: './assets/thumb-seatrain.jpg',
-  alpinelake: './assets/thumb-alpinelake.jpg?v=al1'
+  alpinelake: './assets/thumb-alpinelake.jpg?v=al2'
 };
 
 export const THEME_SUBTITLES = {

@@ -479,8 +479,8 @@
         "en": "Alpine Mirror Lake"
       },
       "desc": {
-        "vi": "Dãy núi thông phân tầng vẽ tay kiểu Ghibli soi bóng xuống mặt hồ gương gợn gió, có chiếc thuyền kayak nhỏ chèo êm ngang hồ.",
-        "en": "Hand-painted Studio Ghibli pine mountains reflected across a gently rippling alpine mirror lake with a lone kayaker paddling peacefully."
+        "vi": "Dãy núi thông phân tầng chân thực soi bóng xuống mặt hồ gương 3D gợn gió tự nhiên, có chiếc thuyền kayak nhỏ chèo êm ngang hồ.",
+        "en": "Photorealistic layered alpine pine peaks reflected across a physically simulated 3D Fresnel mirror lake with a lone kayaker paddling peacefully."
       },
       "accent": "#2E6F9E",
       "groups": [
@@ -535,7 +535,7 @@
             {
               "key": "clouds",
               "label": { "vi": "Mây trôi sau đỉnh núi", "en": "Drifting Cumulus Clouds" },
-              "hint": { "vi": "Độ dày các cụm mây vẽ tay trôi chậm phía sau dãy núi", "en": "Density of hand-painted cumulus clouds gliding behind the mountain peaks" },
+              "hint": { "vi": "Độ dày các cụm mây tích tự nhiên trôi chậm phía sau dãy núi", "en": "Density of sunlit volumetric cumulus clouds gliding behind the mountain peaks" },
               "min": 0,
               "max": 1.2,
               "step": 0.05,

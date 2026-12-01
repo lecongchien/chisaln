@@ -1,11 +1,11 @@
 /**
  * Alpine Mirror Lake Scene Controller — "Hồ Núi & Thuyền Nhỏ"
- * Studio Ghibli / Kazuo Oga alpine mountain lake & lone paddling kayaker:
- *   - Real-time sky (Day Azure -> Alpenglow Sunset -> Starlit Night + 3D Astronomical Moon)
- *   - Seamless hand-painted Ghibli clouds drifting calmly BEHIND razor-clean RGBA pine mountains
+ * Photorealistic DSLR Telephoto & True 3D Ray-Plane Fresnel Alpine Lake:
+ *   - Natural Rayleigh/Mie alpine sky (Crisp Day -> Alpenglow Sunset -> Starlit Night + 3D Moon)
+ *   - Volumetric Beer-Lambert sunlit wispy alpine clouds drifting cleanly BEHIND real DSLR mountains
  *   - Delicate drifting mountain valley mist wisps
- *   - Real-time perspective-foreshortened alpine mirror lake reflecting the live sky, clouds, mountains & Moon
- *   - Peaceful lone kayaker paddling across the lake with elliptical paddle ripples, V-wake & warm bow lantern
+ *   - True 3D ray-plane intersection & Schlick Fresnel alpine lake with calm mirror slicks & GGX glints
+ *   - Backlit telephoto lone kayaker paddling with wave-broken reflection, V-wake & warm bow lantern
  *   - Adaptive desktop icon care (clouds clear icons + bright glints calm beneath icons)
  */
 import {
@@ -74,7 +74,6 @@ function bindUniforms(program) {
     uFB: gl.getUniformLocation(program, 'uFB'),
     uNoise: gl.getUniformLocation(program, 'uNoise'),
     uMtnTex: gl.getUniformLocation(program, 'uMtnTex'),
-    uCloudsTex: gl.getUniformLocation(program, 'uCloudsTex'),
     uActorsTex: gl.getUniformLocation(program, 'uActorsTex'),
     uMoonTex: gl.getUniformLocation(program, 'uMoonTex'),
     uRes: gl.getUniformLocation(program, 'uRes'),
@@ -166,8 +165,7 @@ const moonSurface = createMoonSurfaceLoader(gl, () => {
 const onArtReady = () => {
   if (paused) renderFrame(simTime, false);
 };
-const mtnTex    = createArtTexture(gl, 'assets/alpinelake-mountains.webp?v=al1', false, [0, 0, 0, 0], onArtReady);
-const cloudsTex = createArtTexture(gl, 'assets/seatrain-clouds.webp',            true,  [0, 0, 0, 0], onArtReady);
+const mtnTex = createArtTexture(gl, 'assets/alpinelake-mountains.webp?v=al2', false, [0, 0, 0, 0], onArtReady);
 
 function relocateMoonSpot() {
   const r = Math.round(Math.max(30, Math.min(54, Math.min(W, H) * 0.056)));
@@ -308,16 +306,12 @@ function renderFrame(t, upload2d = true, forceSync = false) {
   gl.uniform1i(U.uMtnTex, 3);
 
   gl.activeTexture(gl.TEXTURE4);
-  gl.bindTexture(gl.TEXTURE_2D, cloudsTex);
-  gl.uniform1i(U.uCloudsTex, 4);
+  gl.bindTexture(gl.TEXTURE_2D, actors.actorsTexture);
+  gl.uniform1i(U.uActorsTex, 4);
 
   gl.activeTexture(gl.TEXTURE5);
-  gl.bindTexture(gl.TEXTURE_2D, actors.actorsTexture);
-  gl.uniform1i(U.uActorsTex, 5);
-
-  gl.activeTexture(gl.TEXTURE6);
   gl.bindTexture(gl.TEXTURE_2D, moonSurface.texture);
-  gl.uniform1i(U.uMoonTex, 6);
+  gl.uniform1i(U.uMoonTex, 5);
 
   gl.uniform2f(U.uRes, glCanvas.width, glCanvas.height);
   gl.uniform2f(U.uGrid, field.gw, field.gh);
