@@ -118,21 +118,42 @@ export function createAlpineLakeActorsController(gl, onReady) {
   });
 
   // Build 36 spring-damper articulated foliage sprig physics bodies!
-  const sprigs = SPRIG_LAYOUT.map((spec, i) => ({
-    tu: spec[0],
-    tv: spec[1],
-    cell: spec[2],
-    size: spec[3],
-    px: spec[4],
-    py: spec[5],
-    k: spec[6],
-    c: spec[7],
-    sail: spec[8],
-    theta: 0,
-    omega: 0,
-    flutterPhase: (i * 1.6180339) % (Math.PI * 2),
-    shedCooldown: rand(0.2, 2.2)
-  }));
+  // Each sprig has an authentic organic retention threshold (outer windward tips shed first; inner crown holds longer!)
+  const sprigs = SPRIG_LAYOUT.map((spec, i) => {
+    const distFromPivot = Math.hypot(spec[0] - 0.78, spec[1] - 0.65);
+    // Outer tips ~0.18..0.52, inner crown ~0.48..0.90 (with organic stagger so clusters shed naturally one by one!)
+    const baseRet = clamp(0.88 - distFromPivot * 0.72 + ((i * 0.293) % 0.26) - 0.13, 0.12, 0.94);
+    return {
+      tu: spec[0],
+      tv: spec[1],
+      cell: spec[2],
+      size: spec[3],
+      px: spec[4],
+      py: spec[5],
+      k: spec[6],
+      c: spec[7],
+      sail: spec[8],
+      retention: baseRet,
+      shedBurstDone: false,
+      theta: 0,
+      omega: 0,
+      flutterPhase: (i * 1.6180339) % (Math.PI * 2),
+      shedCooldown: rand(0.2, 2.0)
+    };
+  });
+
+  // Real physical canopy fullness state (1.0 = full lush foliage -> progressively thins as leaves fall!)
+  let canopyFullness = 1.0;
+  let lifePhase = 'shedding'; // 'shedding' -> 'resting' -> 'regrowing'
+  let restTimer = 0;
+  let lastSeasonKey = -1;
+
+  function resetCanopy() {
+    canopyFullness = 1.0;
+    lifePhase = 'shedding';
+    restTimer = 0;
+    for (let i = 0; i < sprigs.length; i++) sprigs[i].shedBurstDone = false;
+  }
 
   // Pool of airborne seasonal particles (petals / leaves / snowflakes)
   const MAX_AIR = 145;
@@ -268,21 +289,23 @@ export function createAlpineLakeActorsController(gl, onReady) {
     }
   }
 
-  // Forward elastic cantilever bend matching alpinelake-shader.js (exact inverse sign!)
+  // Forward elastic cantilever bend matching alpinelake-shader.js (exact inverse sign, Jacobian-safe!)
   function computeBentAnchor(tu, tv, flowT, woodFlex) {
     const rx = tu - 0.80;
     const ry = tv - 0.82;
     const dist = Math.hypot(rx * 1.05, ry);
     const reach = clamp((dist - 0.08) / 0.78, 0, 1);
     const gust = evalTreeWindGust(tu, tv, flowT);
-    const bendAngle = (gust - 0.52) * 0.032 * reach * reach * woodFlex;
+    const bendAngle = (gust - 0.50) * 0.026 * reach * reach * woodFlex;
     // Shader samples +bendAngle (inverse) -> forward visible tree rotates by -bendAngle!
     const a = -bendAngle;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
+    const bX = Math.sin(flowT * 2.05 + tv * 4.2 - tu * 3.1) * 0.0022 * reach * gust * woodFlex;
+    const bY = Math.cos(flowT * 2.35 - tu * 3.6 + tv * 2.8) * 0.0014 * reach * gust * woodFlex;
     return {
-      tu: 0.80 + (rx * ca - ry * sa),
-      tv: 0.82 + (rx * sa + ry * ca),
+      tu: 0.80 + (rx * ca - ry * sa) - bX,
+      tv: 0.82 + (rx * sa + ry * ca) - bY,
       gust,
       reach
     };
@@ -356,18 +379,68 @@ export function createAlpineLakeActorsController(gl, onReady) {
     const woodFlex = 1.0 - sw[3] * 0.44;
     const leafyVis = clamp(1.0 - sw[3], 0, 1);
 
+    // ---- 0. LIVE PHYSICAL CANOPY SHEDDING & NATURAL REGROWTH CYCLE! ----
+    // When user switches season, greet them with 100% fresh lush canopy before progressive shedding begins.
+    let domSeason = 0;
+    for (let k = 1; k < 4; k++) if (sw[k] > sw[domSeason]) domSeason = k;
+    if (lastSeasonKey !== -1 && domSeason !== lastSeasonKey) {
+      resetCanopy();
+    }
+    lastSeasonKey = domSeason;
+
+    const gustCenter = evalTreeWindGust(0.45, 0.36, flowT);
+    // Target floor per season: Autumn sheds down to 12% bare twigs, Spring to 22% airy late-bloom, Summer to 62%!
+    const seasonFloor = sw[0] * 0.22 + sw[1] * 0.62 + sw[2] * 0.12 + sw[3] * 1.00;
+    // Base shedding speed (leaves actually deplete faster during strong gusts & higher foliageFall setting!)
+    const seasonRate  = sw[0] * 0.017 + sw[1] * 0.008 + sw[2] * 0.022 + sw[3] * 0.0;
+
+    if (foliageFall <= 0.01 || sw[3] > 0.85) {
+      // No leaf-fall enabled (or Winter snow) -> smoothly restore full canopy readiness
+      canopyFullness = Math.min(1.0, canopyFullness + dt * 0.18);
+      lifePhase = 'shedding';
+      restTimer = 0;
+      if (canopyFullness > 0.96) {
+        for (let i = 0; i < sprigs.length; i++) sprigs[i].shedBurstDone = false;
+      }
+    } else if (fDt > 0.0002) {
+      if (lifePhase === 'shedding') {
+        const gustFactor = 0.55 + 0.90 * gustCenter;
+        canopyFullness -= seasonRate * clamp(foliageFall, 0.2, 1.6) * gustFactor * fDt;
+        if (canopyFullness <= seasonFloor) {
+          canopyFullness = seasonFloor;
+          lifePhase = 'resting';
+          restTimer = 0;
+        }
+      } else if (lifePhase === 'resting') {
+        // Serene contemplative pause admiring the thinned bare wooden branches (~9s)
+        restTimer += fDt;
+        if (restTimer >= 9.0) {
+          lifePhase = 'regrowing';
+        }
+      } else {
+        // Graceful Miyazaki re-budding rebirth back to 100% lush foliage (~14s)
+        canopyFullness += 0.065 * fDt;
+        if (canopyFullness >= 1.0) {
+          canopyFullness = 1.0;
+          lifePhase = 'shedding';
+          for (let i = 0; i < sprigs.length; i++) sprigs[i].shedBurstDone = false;
+        }
+      }
+    }
+
     // ---- 1. SIMULATE & DRAW 36 ARTICULATED SPRING-DAMPER FOLIAGE SPRIGS! ----
-    // Real Hooke's Law spring-damper physics: each hand-painted leaf tuft bends, twists in 3D,
-    // whips, and rebounds independently around its twig pivot as traveling gusts sweep the canopy!
+    // Real Hooke's Law spring-damper physics + real per-sprig shedding!
+    // Each hand-painted leaf cluster pivots crisply with ZERO UV smearing; when canopyFullness drops
+    // past a sprig's retention threshold, it bursts loose petals/leaves and vanishes off the bare twig!
     const gustShedEvents = [];
     const physDt = Math.min(0.032, fDt);
 
     for (let i = 0; i < sprigs.length; i++) {
       const sp = sprigs[i];
       const bent = computeBentAnchor(sp.tu, sp.tv, flowT, woodFlex);
+      const sprigAlpha = smoothstep(sp.retention - 0.07, sp.retention + 0.06, canopyFullness);
 
       if (physDt > 0.0002) {
-        // High-frequency turbulent vortex torque + primary traveling wind gust push!
         const turb = Math.sin(flowT * (4.2 + (i % 7) * 0.65) + sp.flutterPhase) * 0.48
                    + Math.cos(flowT * (7.1 + (i % 5) * 0.80) - sp.flutterPhase * 1.4) * 0.28;
         const torque = -((bent.gust - 0.35) * 2.45 + turb * (0.45 + bent.gust * 0.85)) * sp.sail;
@@ -375,10 +448,23 @@ export function createAlpineLakeActorsController(gl, onReady) {
         sp.omega = clamp(sp.omega + accel * physDt, -4.5, 4.5);
         sp.theta = clamp(sp.theta + sp.omega * physDt, -0.36, 0.28);
 
-        // Gust-coupled leaf shedding: strong whipping sprig shakes loose fresh petals/leaves right from its tip!
+        // Trigger a visible multi-leaf shedding burst the exact moment this cluster sheds off the branch!
+        if (lifePhase === 'shedding' && !sp.shedBurstDone && canopyFullness <= sp.retention + 0.02 && foliageFall > 0.05) {
+          sp.shedBurstDone = true;
+          const burstN = 3;
+          for (let b = 0; b < burstN; b++) {
+            gustShedEvents.push({
+              u: box.x + (bent.tu + rand(-0.025, 0.025)) * box.w,
+              v: box.y + (bent.tv + rand(-0.025, 0.025)) * box.h,
+              gust: clamp(1.05 + bent.gust * 0.55, 1.0, 1.75)
+            });
+          }
+        }
+
+        // Ongoing gust-coupled leaf shedding while this sprig still holds leaves!
         sp.shedCooldown -= physDt;
-        if (foliageFall > 0.05 && sp.shedCooldown <= 0 && bent.gust > 0.78 && Math.abs(sp.omega) > 0.32 && gustShedEvents.length < 3) {
-          sp.shedCooldown = rand(1.8, 4.5) / clamp(foliageFall, 0.35, 1.5);
+        if (sprigAlpha > 0.25 && foliageFall > 0.05 && sp.shedCooldown <= 0 && bent.gust > 0.75 && Math.abs(sp.omega) > 0.28 && gustShedEvents.length < 6) {
+          sp.shedCooldown = rand(1.6, 4.0) / clamp(foliageFall, 0.35, 1.5);
           gustShedEvents.push({
             u: box.x + bent.tu * box.w,
             v: box.y + bent.tv * box.h,
@@ -387,17 +473,17 @@ export function createAlpineLakeActorsController(gl, onReady) {
         }
       }
 
-      if (leafyVis <= 0.01) continue;
+      if (leafyVis <= 0.01 || sprigAlpha <= 0.01) continue;
 
-      // Render active seasonal hand-painted Kazuo Oga cluster sprites (smoothly cross-faded across Spring/Summer/Autumn!)
       const cx = (box.x + bent.tu * box.w) * cw;
       const cy = (box.y + bent.tv * box.h) * ch;
-      const drawW = sp.size * treeWpx;
-      const drawH = sp.size * treeHpx;
+      // Sprig gently shrinks slightly right as its last leaves fall off!
+      const shrink = 0.72 + 0.28 * sprigAlpha;
+      const drawW = sp.size * treeWpx * shrink;
+      const drawH = sp.size * treeHpx * shrink;
       const pivX = sp.px * drawW;
       const pivY = sp.py * drawH;
 
-      // Subtle 3D leaf-cluster twist foreshortening + elastic wind elongation!
       const twistScaleX = 1.0 - Math.abs(sp.theta) * 0.22 + Math.sin(flowT * 5.8 + sp.flutterPhase) * 0.032 * bent.gust;
       const twistScaleY = 1.0 + Math.sin(sp.theta) * 0.08 + Math.cos(flowT * 6.4 + sp.flutterPhase) * 0.028 * bent.gust;
 
@@ -415,8 +501,7 @@ export function createAlpineLakeActorsController(gl, onReady) {
         const wSeas = sw[sIdx];
         const cImg = clusterImgs[sIdx];
         if (wSeas <= 0.015 || !cImg) continue;
-        // Blend cleanly onto foreground tree canopy with natural depth translucency (~0.88)
-        ctx.globalAlpha = clamp(wSeas * 0.88 * leafyVis, 0, 0.92);
+        ctx.globalAlpha = clamp(wSeas * 0.90 * leafyVis * sprigAlpha, 0, 0.92);
         ctx.drawImage(cImg, sx, sy, 256, 256, -drawW * 0.5 - pivX, -drawH * 0.5 - pivY, drawW, drawH);
       }
       ctx.restore();
@@ -476,8 +561,11 @@ export function createAlpineLakeActorsController(gl, onReady) {
     }
 
     // ---- 3. Update & Draw Airborne Seasonal Petals / Leaves / Snowflakes ----
+    // Physically realistic: falling leaf count naturally scales with remaining leaves on the tree (except Winter snow)!
+    const remainingSupply = sw[3] > 0.5 ? 1.0 : clamp((canopyFullness - seasonFloor + 0.08) / (1.0 - seasonFloor + 0.08), 0.10, 1.0);
+    const activePhaseScale = (sw[3] > 0.5 || lifePhase === 'shedding') ? 1.0 : (lifePhase === 'resting' ? 0.16 : 0.22);
     const seasonDensity = sw[0] * 0.82 + sw[1] * 0.40 + sw[2] * 0.78 + sw[3] * 1.00;
-    const activeCount = foliageFall <= 0.01 ? 0 : Math.min(MAX_AIR, Math.round(MAX_AIR * clamp(foliageFall * 0.84 * seasonDensity, 0, 1)));
+    const activeCount = foliageFall <= 0.01 ? 0 : Math.min(MAX_AIR, Math.round(MAX_AIR * clamp(foliageFall * 0.84 * seasonDensity * remainingSupply * activePhaseScale, 0, 1)));
 
     // Inject gust-shed particles directly into any recycled/oldest air slots!
     let shedCursor = 0;
@@ -606,6 +694,8 @@ export function createAlpineLakeActorsController(gl, onReady) {
 
   return {
     actorsTexture,
+    getCanopyFullness: () => canopyFullness,
+    resetCanopy,
     resize,
     updateAndRender
   };

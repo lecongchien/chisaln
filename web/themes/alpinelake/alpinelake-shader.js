@@ -29,6 +29,7 @@ uniform sampler2D uMtnTex;
 uniform sampler2D uCloudsTex;
 uniform sampler2D uTreeTexA;
 uniform sampler2D uTreeTexB;
+uniform sampler2D uTreeBareTex;
 uniform sampler2D uTreeRigTex;
 uniform sampler2D uActorsTex;
 uniform sampler2D uMoonTex;
@@ -49,6 +50,7 @@ uniform float uSunset;
 uniform float uNight;
 uniform vec4 uSeasonW;       // x=Spring, y=Summer, z=Autumn, w=Winter (normalized sum = 1.0)
 uniform float uTreeBlend;    // 0..1 smooth cross-dissolve from uTreeTexA -> uTreeTexB
+uniform float uCanopyFull;   // 0..1 live remaining canopy foliage density (progressively sheds as leaves fall!)
 uniform float uMoonPhase;
 uniform vec3 uMoonPos;       // xy = sky moon center in normalized screen UV (0..1), z = radius in CSS px
 
@@ -112,8 +114,10 @@ vec4 sampleSeasonPair(vec2 uv) {
   return vec4(clamp(preCol / aOut, 0.0, 1.0), aOut);
 }
 
-// Multi-Scale Real Wind-Physics Tree Sampler (Rigid Ground + Elastic Cantilever Branches +
-// Independent Out-of-Phase Foliage Clusters & Fluttering Leaf Gaps 'ke la' + Komorebi Sunlight Shimmer!)
+// Zero-Smear Elastic Wind-Physics + Progressive Real Leaf-Shedding Tree Sampler!
+// Uses strictly Jacobian-safe smooth cantilever bending (||grad d|| < 0.03 -> 100% razor-sharp brushwork,
+// ZERO comb-streaking!), coupled with organic cluster-by-cluster leaf thinning revealing real bare wooden
+// branches (uTreeBareTex) as leaves actually fall, plus color-only 'komorebi' sunlight shimmer!
 vec4 sampleSeasonalTree(vec2 uv, float aspect, float flowT, out float outKomorebi) {
   outKomorebi = 0.0;
   vec4 box = getTreeBounds(aspect);
@@ -125,85 +129,67 @@ vec4 sampleSeasonalTree(vec2 uv, float aspect, float flowT, out float outKomoreb
     return vec4(0.0);
   }
 
-  // Sample exact pixel-locked physical Rig Map:
-  // R = foliageMask (0=rigid rock/wood trunk, 1=leaf clusters), G = branchReach (0=root -> 1=far tips),
-  // B = per-bough Voronoi cluster phase, A = leaf-gap ('ke la') outer edge flutter intensity!
-  vec4 rig = texture(uTreeRigTex, clamp(tuvBase, 0.001, 0.999));
-  float groundLock  = smoothstep(0.96, 0.84, tuvBase.y);
-  float foliageMask = rig.r * groundLock;
-  float reach       = rig.g * groundLock;
-  float clPhase     = rig.b;
-  float edgeFlutter = rig.a;
-
-  // Bare wooden limbs in Winter flex elastically (~50% stiffer) with minimal leaf flutter
-  float leafActive = 1.0 - uSeasonW.w * 0.88;
-  float woodFlex   = mix(1.0, 0.56, uSeasonW.w);
-
-  // 1. Macro Elastic Cantilever Beam Bend around Trunk Root Pivot (0.80, 0.82)
-  // Rocky bank & roots have reach == 0.0 -> 100% immovable solid stone!
-  float gust = evalTreeWindGust(tuvBase, flowT);
-  float bendWeight = reach * reach * woodFlex;
-  float bendAngle = (gust - 0.52) * 0.032 * bendWeight;
+  // Analytic C-infinity smooth cantilever reach around trunk root pivot (0.80, 0.82)
+  // Strictly 0 on rocky bank below yBank(x) -> mathematically impossible to smear or wobble rocks!
+  float yBank = 1.03 - 0.37 * tuvBase.x;
+  float aboveBank = smoothstep(yBank, yBank - 0.09, tuvBase.y) * smoothstep(0.94, 0.84, tuvBase.y);
   vec2 pivot = vec2(0.80, 0.82);
   vec2 rel = tuvBase - pivot;
-  // Smooth elastic arc rotation (negative angle bows overhanging left boughs gently leftward & slightly down!)
+  float distRoot = length(rel * vec2(1.05, 1.0));
+  float reach = clamp((distRoot - 0.08) / 0.78, 0.0, 1.0) * aboveBank;
+
+  float woodFlex   = mix(1.0, 0.56, uSeasonW.w);
+  float leafActive = 1.0 - uSeasonW.w;
+
+  // 1. Jacobian-Safe Smooth Elastic Cantilever Beam Bend around Trunk Root Pivot
+  // Smooth low-frequency wind wave ONLY — ||grad d|| < 0.03 -> 100% razor-sharp brushwork!
+  float gust = evalTreeWindGust(tuvBase, flowT);
+  float bendAngle = (gust - 0.50) * 0.026 * reach * reach * woodFlex;
   float ca = cos(bendAngle);
   float sa = sin(bendAngle);
   vec2 tuvBent = pivot + vec2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca);
 
-  // 2. Meso + Micro Individual Leaf-Cluster & 'Ke La' (Leaf-Gap) Flutter!
-  // Neighboring clusters oscillate OUT OF PHASE (clPhase) so real sky gaps open & close between leaf bunches!
-  float clFreq = 2.8 + clPhase * 2.6;
-  float clSwayX = sin(flowT * clFreq + clPhase * TAU * 3.0 + tuvBase.y * 6.5) * (0.0045 + 0.0075 * gust);
-  float clSwayY = cos(flowT * (clFreq * 1.18) + clPhase * TAU * 2.0 + tuvBase.x * 5.2) * (0.0032 + 0.0052 * gust);
+  // Subtle ultra-smooth harmonic breeze breath (low spatial frequency -> ||grad d|| < 0.01 -> razor crisp!)
+  float smoothBreathX = sin(flowT * 2.05 + tuvBase.y * 4.2 - tuvBase.x * 3.1) * 0.0022 * reach * gust;
+  float smoothBreathY = cos(flowT * 2.35 - tuvBase.x * 3.6 + tuvBase.y * 2.8) * 0.0014 * reach * gust;
+  tuvBent += vec2(smoothBreathX, smoothBreathY) * woodFlex;
 
-  // Crisp high-frequency individual leaf-tip trembling right along outer edges & sky gaps ('ke la')!
-  float microX = sin(flowT * 7.8 + tuvBase.x * 38.0 - tuvBase.y * 29.0 + clPhase * 9.0) * 0.0028 * gust;
-  float microY = cos(flowT * 9.2 - tuvBase.x * 31.0 + tuvBase.y * 41.0 + clPhase * 7.0) * 0.0022 * gust;
+  if (tuvBent.x < 0.001 || tuvBent.x > 0.999 || tuvBent.y < 0.001 || tuvBent.y > 0.999) {
+    return vec4(0.0);
+  }
 
-  float leafDrive = foliageMask * leafActive;
-  vec2 leafOffFront = vec2(
-    clSwayX * (0.55 + 0.65 * edgeFlutter) + microX * edgeFlutter,
-    clSwayY * (0.55 + 0.65 * edgeFlutter) + microY * edgeFlutter
-  ) * leafDrive;
+  // Sample crisp undistorted seasonal foliage, bare wooden branch skeleton, and rig at the EXACT same smooth UV!
+  vec4 leafySample = sampleSeasonPair(tuvBent);
+  vec4 rigBent     = texture(uTreeRigTex, tuvBent);
+  float fMask      = rigBent.r * smoothstep(0.95, 0.84, tuvBent.y);
+  float retention  = rigBent.b;
+  float edgeShim   = rigBent.a;
 
-  // Front pass (crisp sunlit outer foliage + solid bent wood skeleton)
-  vec2 tuvFront = tuvBent + leafOffFront;
-  vec4 frontSample = sampleSeasonPair(tuvFront);
+  // 2. Real Progressive Leaf Thinning / Shedding ('uCanopyFull': 1.0 full bloom -> 0.12 sparse bare twigs!)
+  // Leaves disappear organically in hand-painted clusters, exposing real bare wooden twigs underneath!
+  float shedAmt = (1.0 - clamp(uCanopyFull, 0.0, 1.0)) * leafActive;
+  vec4 finalTree = leafySample;
 
-  // Re-check rig at displaced sample so rigid wood bark never smears into adjacent fluttering leaves
-  vec4 rigFront = texture(uTreeRigTex, clamp(tuvFront, 0.001, 0.999));
+  if (shedAmt > 0.004) {
+    float keepCluster = smoothstep(shedAmt - 0.055, shedAmt + 0.055, retention);
+    // Only erode leafy pixels; wooden trunk & seasonal bottom rocky bank (fMask == 0) stay 100% intact!
+    float leafKeep = 1.0 - fMask * (1.0 - keepCluster);
+    float lA = leafySample.a * leafKeep;
 
-  // 3. Depth-Separated Back Shadow Crown Pass (Phase-Lagged Parallax!)
-  // Reveals shaded inner leaves shifting behind sunlit outer foliage as wind parts the 'ke la' gaps!
-  vec4 finalTree = frontSample;
-  if (leafActive > 0.05 && reach > 0.08 && frontSample.a < 0.96) {
-    float gustLag = evalTreeWindGust(tuvBase + vec2(0.06, 0.02), flowT - 0.36);
-    float bendLag = (gustLag - 0.52) * 0.020 * bendWeight;
-    vec2 tuvBack = pivot + vec2(rel.x * cos(bendLag) - rel.y * sin(bendLag), rel.x * sin(bendLag) + rel.y * cos(bendLag));
-    // Subtle opposite-phase inner bough drift so sky gaps breathe open and closed organically!
-    tuvBack += vec2(
-      -sin(flowT * 2.1 + clPhase * TAU + 1.4) * 0.0055,
-       cos(flowT * 2.4 + clPhase * TAU + 0.8) * 0.0038
-    ) * foliageMask * leafActive;
-
-    vec4 backSample = sampleSeasonPair(tuvBack);
-    float backIsLeaf = texture(uTreeRigTex, clamp(tuvBack, 0.001, 0.999)).r;
-    // Only let deeper shaded back foliage peek through gaps behind front leaves (never duplicate thick trunk!)
-    float backA = backSample.a * smoothstep(0.25, 0.72, backIsLeaf) * leafActive * 0.82;
-    if (backA > 0.004) {
-      vec3 backDark = backSample.rgb * vec3(0.76, 0.80, 0.88); // Authentic deeper canopy ambient occlusion!
-      float outA = frontSample.a + backA * (1.0 - frontSample.a);
-      if (outA > 0.003) {
-        vec3 outRgb = (frontSample.rgb * frontSample.a + backDark * backA * (1.0 - frontSample.a)) / outA;
-        finalTree = vec4(outRgb, outA);
-      }
+    vec4 bareSample = texture(uTreeBareTex, tuvBent);
+    float bA = bareSample.a * leafActive;
+    float outA = lA + bA * (1.0 - lA);
+    if (outA > 0.003) {
+      vec3 outRgb = (leafySample.rgb * lA + bareSample.rgb * bA * (1.0 - lA)) / outA;
+      finalTree = vec4(outRgb, outA);
+    } else {
+      finalTree = vec4(0.0);
     }
   }
 
-  // 4. Live 'Komorebi' Sun-Dapple Shimmer: sunlight flashes softly across flipping outer leaves during gusts!
-  float flicker = sin(flowT * 5.6 + clPhase * 15.0 + tuvBase.x * 24.0 - tuvBase.y * 19.0);
-  outKomorebi = flicker * clamp(gust * 0.85, 0.0, 1.3) * rigFront.r * (0.35 + 0.65 * rigFront.a) * leafActive;
+  // 3. Color-Only 'Komorebi' Sun-Dapple Shimmer along fluttering outer leaf edges (ZERO UV distortion!)
+  float flicker = sin(flowT * 5.2 + tuvBent.x * 22.0 - tuvBent.y * 17.0 + retention * 12.0);
+  outKomorebi = flicker * clamp(gust * 0.85, 0.0, 1.25) * fMask * (0.35 + 0.65 * edgeShim) * leafActive * clamp(uCanopyFull, 0.0, 1.0);
 
   return finalTree;
 }

@@ -83,6 +83,7 @@ function bindUniforms(program) {
     uCloudsTex: gl.getUniformLocation(program, 'uCloudsTex'),
     uTreeTexA: gl.getUniformLocation(program, 'uTreeTexA'),
     uTreeTexB: gl.getUniformLocation(program, 'uTreeTexB'),
+    uTreeBareTex: gl.getUniformLocation(program, 'uTreeBareTex'),
     uTreeRigTex: gl.getUniformLocation(program, 'uTreeRigTex'),
     uActorsTex: gl.getUniformLocation(program, 'uActorsTex'),
     uMoonTex: gl.getUniformLocation(program, 'uMoonTex'),
@@ -102,6 +103,7 @@ function bindUniforms(program) {
     uNight: gl.getUniformLocation(program, 'uNight'),
     uSeasonW: gl.getUniformLocation(program, 'uSeasonW'),
     uTreeBlend: gl.getUniformLocation(program, 'uTreeBlend'),
+    uCanopyFull: gl.getUniformLocation(program, 'uCanopyFull'),
     uMoonPhase: gl.getUniformLocation(program, 'uMoonPhase'),
     uMoonPos: gl.getUniformLocation(program, 'uMoonPos')
   };
@@ -182,9 +184,10 @@ const onArtReady = () => {
   if (paused) renderFrame(simTime, false);
 };
 
-const mtnTex     = createArtTexture(gl, 'assets/alpinelake-mountains.webp?v=al3', false, [0, 0, 0, 0], onArtReady);
-const cloudsTex  = createArtTexture(gl, 'assets/seatrain-clouds.webp',            true,  [0, 0, 0, 0], onArtReady);
-const treeRigTex = createArtTexture(gl, 'assets/alpinelake-tree-rig.webp?v=al4',  false, [0, 0, 0, 0], onArtReady);
+const mtnTex      = createArtTexture(gl, 'assets/alpinelake-mountains.webp?v=al3', false, [0, 0, 0, 0], onArtReady);
+const cloudsTex   = createArtTexture(gl, 'assets/seatrain-clouds.webp',            true,  [0, 0, 0, 0], onArtReady);
+const treeBareTex = createArtTexture(gl, 'assets/alpinelake-tree-bare.webp?v=al5', false, [0, 0, 0, 0], onArtReady);
+const treeRigTex  = createArtTexture(gl, 'assets/alpinelake-tree-rig.webp?v=al5',  false, [0, 0, 0, 0], onArtReady);
 const treeTex    = [
   createArtTexture(gl, 'assets/alpinelake-tree-spring.webp?v=al3', false, [0, 0, 0, 0], onArtReady),
   createArtTexture(gl, 'assets/alpinelake-tree-summer.webp?v=al3', false, [0, 0, 0, 0], onArtReady),
@@ -376,16 +379,20 @@ function renderFrame(t, upload2d = true, forceSync = false) {
   gl.uniform1i(U.uTreeTexB, 6);
 
   gl.activeTexture(gl.TEXTURE7);
-  gl.bindTexture(gl.TEXTURE_2D, treeRigTex);
-  gl.uniform1i(U.uTreeRigTex, 7);
+  gl.bindTexture(gl.TEXTURE_2D, treeBareTex);
+  gl.uniform1i(U.uTreeBareTex, 7);
 
   gl.activeTexture(gl.TEXTURE8);
-  gl.bindTexture(gl.TEXTURE_2D, actors.actorsTexture);
-  gl.uniform1i(U.uActorsTex, 8);
+  gl.bindTexture(gl.TEXTURE_2D, treeRigTex);
+  gl.uniform1i(U.uTreeRigTex, 8);
 
   gl.activeTexture(gl.TEXTURE9);
+  gl.bindTexture(gl.TEXTURE_2D, actors.actorsTexture);
+  gl.uniform1i(U.uActorsTex, 9);
+
+  gl.activeTexture(gl.TEXTURE10);
   gl.bindTexture(gl.TEXTURE_2D, moonSurface.texture);
-  gl.uniform1i(U.uMoonTex, 9);
+  gl.uniform1i(U.uMoonTex, 10);
 
   gl.uniform2f(U.uRes, glCanvas.width, glCanvas.height);
   gl.uniform2f(U.uGrid, field.gw, field.gh);
@@ -403,6 +410,7 @@ function renderFrame(t, upload2d = true, forceSync = false) {
   gl.uniform1f(U.uNight, nightMix);
   gl.uniform4f(U.uSeasonW, seasonWeights[0], seasonWeights[1], seasonWeights[2], seasonWeights[3]);
   gl.uniform1f(U.uTreeBlend, pair.blend);
+  gl.uniform1f(U.uCanopyFull, actors.getCanopyFullness());
   gl.uniform1f(U.uMoonPhase, moonPhase);
   gl.uniform3f(U.uMoonPos, moonAnchor.u, moonAnchor.v, moonAnchor.r);
 
@@ -499,11 +507,14 @@ const bridge = createHostBridge({
         nightMix = m.night;
         moodInitialized = true;
       }
-      if (k === 'season' && (!seasonInitialized || paused)) {
-        const si = resolveTargetSeasonIndex();
-        seasonWeights = [0, 0, 0, 0];
-        seasonWeights[si] = 1;
-        seasonInitialized = true;
+      if (k === 'season') {
+        actors.resetCanopy();
+        if (!seasonInitialized || paused) {
+          const si = resolveTargetSeasonIndex();
+          seasonWeights = [0, 0, 0, 0];
+          seasonWeights[si] = 1;
+          seasonInitialized = true;
+        }
       }
     }
     if (fieldDirty) commitField(false);
