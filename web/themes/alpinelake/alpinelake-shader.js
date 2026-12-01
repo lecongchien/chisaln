@@ -29,6 +29,7 @@ uniform sampler2D uMtnTex;
 uniform sampler2D uCloudsTex;
 uniform sampler2D uTreeTexA;
 uniform sampler2D uTreeTexB;
+uniform sampler2D uTreeRigTex;
 uniform sampler2D uActorsTex;
 uniform sampler2D uMoonTex;
 
@@ -86,43 +87,129 @@ vec4 getTreeBounds(float aspect) {
   return vec4(1.0 - w, 1.0 - h, w, h);
 }
 
-// Sample the pixel-locked Four-Season Ancient Ghibli Tree with organic anchored breeze sway!
-vec4 sampleSeasonalTree(vec2 uv, float aspect, float flowT) {
-  vec4 box = getTreeBounds(aspect);
-  if (uv.x < box.x - 0.025 || uv.x > 1.005 || uv.y < box.y - 0.015 || uv.y > 1.005) {
-    return vec4(0.0);
-  }
-  vec2 tuv = (uv - box.xy) / box.zw;
+// Shared traveling aerodynamic wind-gust wave sweeping right-to-left across the ancient tree!
+// Produces calm breathing intervals interrupted by real rolling breeze waves & turbulent eddies.
+float evalTreeWindGust(vec2 tuv, float flowT) {
+  // Primary gust front rolling right-to-left (x=1.0 -> x=0.0) so right boughs sway first, then left tips whip 0.6s later!
+  float wavePos = tuv.x * 3.4 + tuv.y * 0.95 + flowT * 1.42;
+  float primary = 0.5 + 0.5 * sin(wavePos);
+  float swell   = 0.5 + 0.5 * sin(wavePos * 0.43 + 1.85);
+  float gustEnv = pow(primary * 0.62 + swell * 0.38, 1.75);
+  // Localized turbulent wind eddy from seamless noise
+  float eddy = texture(uNoise, vec2(tuv.x * 0.55 + flowT * 0.16, tuv.y * 0.55 - flowT * 0.06)).r - 0.5;
+  return 0.22 + gustEnv * 0.95 + eddy * 0.38;
+}
 
-  // Anchored gentle organic wind sway: strictly 0 on the rocky ground bank & lower trunk (tuv.y > 0.76),
-  // gracefully breathing & rustling across the overarching upper boughs & outer left foliage!
-  float swayHeight = smoothstep(0.76, 0.14, tuv.y);
-  float reachFactor = 0.45 + 0.55 * smoothstep(0.85, 0.12, tuv.x);
-  float stiffness = mix(1.0, 0.42, uSeasonW.w); // Bare snowy winter limbs sway more subtly than leafy crowns
-  float slowBreath = sin(flowT * 0.92 + tuv.y * 2.2 - tuv.x * 1.4) * 0.0048;
-  float leafRustle = sin(flowT * 2.55 + tuv.x * 11.5 - tuv.y * 7.2) * 0.0016;
-  float liftBob    = cos(flowT * 1.18 + tuv.x * 3.8) * 0.0020;
-
-  tuv.x += (slowBreath + leafRustle) * swayHeight * reachFactor * stiffness;
-  tuv.y += liftBob * swayHeight * reachFactor * stiffness;
-
-  if (tuv.x < 0.001 || tuv.x > 0.999 || tuv.y < 0.001 || tuv.y > 0.999) {
-    return vec4(0.0);
-  }
-
-  vec4 tA = texture(uTreeTexA, tuv);
+// Helper: premultiplied-alpha safe seasonal texture pair sample
+vec4 sampleSeasonPair(vec2 uv) {
+  if (uv.x < 0.001 || uv.x > 0.999 || uv.y < 0.001 || uv.y > 0.999) return vec4(0.0);
+  vec4 tA = texture(uTreeTexA, uv);
   if (uTreeBlend <= 0.002) return tA;
-
-  vec4 tB = texture(uTreeTexB, tuv);
-  // Premultiplied-alpha safe seasonal cross-dissolve (zero dark seam while morphing between seasons!)
+  vec4 tB = texture(uTreeTexB, uv);
   float aOut = mix(tA.a, tB.a, uTreeBlend);
   if (aOut < 0.003) return vec4(0.0);
   vec3 preCol = mix(tA.rgb * tA.a, tB.rgb * tB.a, uTreeBlend);
   return vec4(clamp(preCol / aOut, 0.0, 1.0), aOut);
 }
 
-// Mood-grade the hand-painted Ghibli tree for Day / Golden Alpenglow Sunset / Starlit Moonlit Night
-vec3 gradeTreeColor(vec3 rawCol, vec2 uv, float aspect) {
+// Multi-Scale Real Wind-Physics Tree Sampler (Rigid Ground + Elastic Cantilever Branches +
+// Independent Out-of-Phase Foliage Clusters & Fluttering Leaf Gaps 'ke la' + Komorebi Sunlight Shimmer!)
+vec4 sampleSeasonalTree(vec2 uv, float aspect, float flowT, out float outKomorebi) {
+  outKomorebi = 0.0;
+  vec4 box = getTreeBounds(aspect);
+  if (uv.x < box.x - 0.035 || uv.x > 1.008 || uv.y < box.y - 0.025 || uv.y > 1.005) {
+    return vec4(0.0);
+  }
+  vec2 tuvBase = (uv - box.xy) / box.zw;
+  if (tuvBase.x < -0.04 || tuvBase.x > 1.04 || tuvBase.y < -0.04 || tuvBase.y > 1.04) {
+    return vec4(0.0);
+  }
+
+  // Sample exact pixel-locked physical Rig Map:
+  // R = foliageMask (0=rigid rock/wood trunk, 1=leaf clusters), G = branchReach (0=root -> 1=far tips),
+  // B = per-bough Voronoi cluster phase, A = leaf-gap ('ke la') outer edge flutter intensity!
+  vec4 rig = texture(uTreeRigTex, clamp(tuvBase, 0.001, 0.999));
+  float groundLock  = smoothstep(0.96, 0.84, tuvBase.y);
+  float foliageMask = rig.r * groundLock;
+  float reach       = rig.g * groundLock;
+  float clPhase     = rig.b;
+  float edgeFlutter = rig.a;
+
+  // Bare wooden limbs in Winter flex elastically (~50% stiffer) with minimal leaf flutter
+  float leafActive = 1.0 - uSeasonW.w * 0.88;
+  float woodFlex   = mix(1.0, 0.56, uSeasonW.w);
+
+  // 1. Macro Elastic Cantilever Beam Bend around Trunk Root Pivot (0.80, 0.82)
+  // Rocky bank & roots have reach == 0.0 -> 100% immovable solid stone!
+  float gust = evalTreeWindGust(tuvBase, flowT);
+  float bendWeight = reach * reach * woodFlex;
+  float bendAngle = (gust - 0.52) * 0.032 * bendWeight;
+  vec2 pivot = vec2(0.80, 0.82);
+  vec2 rel = tuvBase - pivot;
+  // Smooth elastic arc rotation (negative angle bows overhanging left boughs gently leftward & slightly down!)
+  float ca = cos(bendAngle);
+  float sa = sin(bendAngle);
+  vec2 tuvBent = pivot + vec2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca);
+
+  // 2. Meso + Micro Individual Leaf-Cluster & 'Ke La' (Leaf-Gap) Flutter!
+  // Neighboring clusters oscillate OUT OF PHASE (clPhase) so real sky gaps open & close between leaf bunches!
+  float clFreq = 2.8 + clPhase * 2.6;
+  float clSwayX = sin(flowT * clFreq + clPhase * TAU * 3.0 + tuvBase.y * 6.5) * (0.0045 + 0.0075 * gust);
+  float clSwayY = cos(flowT * (clFreq * 1.18) + clPhase * TAU * 2.0 + tuvBase.x * 5.2) * (0.0032 + 0.0052 * gust);
+
+  // Crisp high-frequency individual leaf-tip trembling right along outer edges & sky gaps ('ke la')!
+  float microX = sin(flowT * 7.8 + tuvBase.x * 38.0 - tuvBase.y * 29.0 + clPhase * 9.0) * 0.0028 * gust;
+  float microY = cos(flowT * 9.2 - tuvBase.x * 31.0 + tuvBase.y * 41.0 + clPhase * 7.0) * 0.0022 * gust;
+
+  float leafDrive = foliageMask * leafActive;
+  vec2 leafOffFront = vec2(
+    clSwayX * (0.55 + 0.65 * edgeFlutter) + microX * edgeFlutter,
+    clSwayY * (0.55 + 0.65 * edgeFlutter) + microY * edgeFlutter
+  ) * leafDrive;
+
+  // Front pass (crisp sunlit outer foliage + solid bent wood skeleton)
+  vec2 tuvFront = tuvBent + leafOffFront;
+  vec4 frontSample = sampleSeasonPair(tuvFront);
+
+  // Re-check rig at displaced sample so rigid wood bark never smears into adjacent fluttering leaves
+  vec4 rigFront = texture(uTreeRigTex, clamp(tuvFront, 0.001, 0.999));
+
+  // 3. Depth-Separated Back Shadow Crown Pass (Phase-Lagged Parallax!)
+  // Reveals shaded inner leaves shifting behind sunlit outer foliage as wind parts the 'ke la' gaps!
+  vec4 finalTree = frontSample;
+  if (leafActive > 0.05 && reach > 0.08 && frontSample.a < 0.96) {
+    float gustLag = evalTreeWindGust(tuvBase + vec2(0.06, 0.02), flowT - 0.36);
+    float bendLag = (gustLag - 0.52) * 0.020 * bendWeight;
+    vec2 tuvBack = pivot + vec2(rel.x * cos(bendLag) - rel.y * sin(bendLag), rel.x * sin(bendLag) + rel.y * cos(bendLag));
+    // Subtle opposite-phase inner bough drift so sky gaps breathe open and closed organically!
+    tuvBack += vec2(
+      -sin(flowT * 2.1 + clPhase * TAU + 1.4) * 0.0055,
+       cos(flowT * 2.4 + clPhase * TAU + 0.8) * 0.0038
+    ) * foliageMask * leafActive;
+
+    vec4 backSample = sampleSeasonPair(tuvBack);
+    float backIsLeaf = texture(uTreeRigTex, clamp(tuvBack, 0.001, 0.999)).r;
+    // Only let deeper shaded back foliage peek through gaps behind front leaves (never duplicate thick trunk!)
+    float backA = backSample.a * smoothstep(0.25, 0.72, backIsLeaf) * leafActive * 0.82;
+    if (backA > 0.004) {
+      vec3 backDark = backSample.rgb * vec3(0.76, 0.80, 0.88); // Authentic deeper canopy ambient occlusion!
+      float outA = frontSample.a + backA * (1.0 - frontSample.a);
+      if (outA > 0.003) {
+        vec3 outRgb = (frontSample.rgb * frontSample.a + backDark * backA * (1.0 - frontSample.a)) / outA;
+        finalTree = vec4(outRgb, outA);
+      }
+    }
+  }
+
+  // 4. Live 'Komorebi' Sun-Dapple Shimmer: sunlight flashes softly across flipping outer leaves during gusts!
+  float flicker = sin(flowT * 5.6 + clPhase * 15.0 + tuvBase.x * 24.0 - tuvBase.y * 19.0);
+  outKomorebi = flicker * clamp(gust * 0.85, 0.0, 1.3) * rigFront.r * (0.35 + 0.65 * rigFront.a) * leafActive;
+
+  return finalTree;
+}
+
+// Mood-grade the hand-painted Ghibli tree for Day / Golden Alpenglow Sunset / Starlit Moonlit Night + Komorebi shimmer
+vec3 gradeTreeColor(vec3 rawCol, vec2 uv, float aspect, float komorebi) {
   vec4 box = getTreeBounds(aspect);
   vec2 tuv = clamp((uv - box.xy) / box.zw, 0.0, 1.0);
   float lum = dot(rawCol, vec3(0.299, 0.587, 0.114));
@@ -131,19 +218,19 @@ vec3 gradeTreeColor(vec3 rawCol, vec2 uv, float aspect) {
   float sunlitSide = smoothstep(0.90, 0.15, tuv.x) * smoothstep(0.88, 0.18, tuv.y);
   float brightLeaf = smoothstep(0.32, 0.78, lum);
 
-  // Day: preserve authentic Kazuo Oga watercolor brushwork intact with whisper of sunlit warmth
-  vec3 colDay = rawCol;
+  // Day: authentic Kazuo Oga watercolor brushwork + subtle sunlit leaf-tilt shimmer ('komorebi') as gusts rustle foliage!
+  vec3 colDay = rawCol * (1.0 + komorebi * (0.045 + 0.065 * sunlitSide));
 
   // Sunset: golden-coral grazing sunlight on left-facing boughs + velvety twilight indigo-violet shadows!
   vec3 sunShadow = rawCol * vec3(0.62, 0.50, 0.68) + vec3(0.015, 0.006, 0.025);
   vec3 sunLit    = rawCol * vec3(1.22, 0.86, 0.68) + vec3(0.11, 0.036, 0.014);
-  vec3 colSun    = mix(sunShadow, sunLit, clamp(brightLeaf * 0.65 + sunlitSide * 0.45, 0.0, 1.0));
+  vec3 colSun    = mix(sunShadow, sunLit, clamp(brightLeaf * 0.65 + sunlitSide * 0.45 + komorebi * 0.08, 0.0, 1.0));
 
   // Night: serene velvety moonlit indigo silhouette + subtle cool silver moonlight grazing upper canopy!
   vec3 ngtShadow = rawCol * vec3(0.14, 0.22, 0.38) + vec3(0.005, 0.012, 0.028);
   vec3 ngtMoon   = rawCol * vec3(0.32, 0.46, 0.68) + vec3(0.018, 0.034, 0.062);
   float moonSide = smoothstep(0.82, 0.10, tuv.y) * (0.45 + 0.55 * brightLeaf);
-  vec3 colNgt    = mix(ngtShadow, ngtMoon, clamp(moonSide, 0.0, 1.0));
+  vec3 colNgt    = mix(ngtShadow, ngtMoon, clamp(moonSide + komorebi * 0.05, 0.0, 1.0));
 
   return mix(mix(colDay, colSun, uSunset * 0.94), colNgt, uNight * 0.95);
 }
@@ -387,9 +474,10 @@ vec3 evalAboveHorizon(vec2 uv, vec2 viewCss, float t, float flowT, float iconCle
   // ---- 5. In Reflection Pass ONLY: Include Overhanging Four-Season Tree Canopy! ----
   // So the shimmering pink sakura / emerald / autumn maple / snowy branches reflect live on the rippling lake!
   if (isReflection && uv.y <= HORIZON_Y) {
-    vec4 tRefl = sampleSeasonalTree(uv, aspect, flowT);
+    float reflKomo = 0.0;
+    vec4 tRefl = sampleSeasonalTree(uv, aspect, flowT, reflKomo);
     if (tRefl.a > 0.004) {
-      vec3 tCol = gradeTreeColor(tRefl.rgb, uv, aspect);
+      vec3 tCol = gradeTreeColor(tRefl.rgb, uv, aspect, reflKomo);
       col = mix(col, tCol, tRefl.a * 0.92);
     }
   }
@@ -576,24 +664,29 @@ void main() {
   // FOREGROUND PLANE: HERO ANCIENT FOUR-SEASON GHIBLI TREE & MOSSY BANK!
   // Rendered IN FRONT of sky, distant mountains, AND right lake edge for true multi-plane depth!
   // =========================================================================
-  vec4 fgTree = sampleSeasonalTree(screenUv, aspect, uFlowTime);
+  float fgKomo = 0.0;
+  vec4 fgTree = sampleSeasonalTree(screenUv, aspect, uFlowTime, fgKomo);
   if (fgTree.a > 0.004) {
-    vec3 gradedTree = gradeTreeColor(fgTree.rgb, screenUv, aspect);
+    vec3 gradedTree = gradeTreeColor(fgTree.rgb, screenUv, aspect, fgKomo);
     col = mix(col, gradedTree, fgTree.a);
   }
 
   // =========================================================================
-  // LIVING AIR PLANE: SEASONAL FALLING PETALS / LEAVES / FIREFLIES / SNOW + LAKE RIPPLES!
+  // LIVING AIR PLANE: ARTICULATED SPRING-PHYSICS LEAF SPRIGS + SEASONAL FALLING PETALS / LEAVES / FIREFLIES / SNOW!
   // =========================================================================
   vec4 actor = texture(uActorsTex, screenUv);
   if (actor.a > 0.004) {
     vec3 aCol = clamp(actor.rgb / actor.a, 0.0, 1.0);
     // Detect self-luminous warm chartreuse-gold summer fireflies so they glow vividly at Night!
     float isFirefly = smoothstep(0.32, 0.65, aCol.g - aCol.b) * smoothstep(0.75, 0.96, max(aCol.r, aCol.g)) * uNight;
-    vec3 gradedActor = mix(aCol, aCol * vec3(1.10, 0.84, 0.72), uSunset * 0.72 * (1.0 - isFirefly));
-    gradedActor = mix(gradedActor, gradedActor * vec3(0.42, 0.58, 0.82), uNight * 0.78 * (1.0 - isFirefly));
+    // Grade articulated foreground leaf sprigs seamlessly with the exact tree lighting model!
+    vec3 treeLit = gradeTreeColor(aCol, screenUv, aspect, fgKomo * 0.6);
+    vec4 tBox = getTreeBounds(aspect);
+    float inTreeZone = smoothstep(tBox.x - 0.04, tBox.x + 0.04, screenUv.x) * smoothstep(0.76, 0.60, screenUv.y);
+    vec3 airLit = mix(aCol, aCol * vec3(1.10, 0.84, 0.72), uSunset * 0.72 * (1.0 - isFirefly));
+    airLit = mix(airLit, airLit * vec3(0.42, 0.58, 0.82), uNight * 0.78 * (1.0 - isFirefly));
+    vec3 gradedActor = mix(airLit, treeLit, inTreeZone * (1.0 - isFirefly));
     col = mix(col, gradedActor, actor.a);
-    // Soft additive bloom halo around nighttime fireflies
     if (isFirefly > 0.05) {
       col += aCol * isFirefly * actor.a * 0.35;
     }

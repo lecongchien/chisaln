@@ -1,32 +1,75 @@
 /**
- * Four-Season Ghibli Tree Living Atmosphere Engine — Falling Petals, Leaves, Fireflies & Snow
+ * Four-Season Ghibli Tree Living Wind-Physics & Atmosphere Engine
  * Renders onto a crisp 2D Canvas GPU texture (`actorsTexture`):
+ *   1. 36 ARTICULATED HAND-PAINTED KAZUO OGA FOLIAGE SPRIGS (Spring Sakura / Summer Emerald /
+ *      Autumn Maple) pinned around the tree's outer canopy rim & interior leaf gaps ('ke la'),
+ *      each simulated at 60fps with a TRUE 2ND-ORDER HOOKE'S LAW SPRING-DAMPER PENDULUM
+ *      (`theta'' = tau_wind(u, v, t) - k*theta - c*theta'`) synchronized with the shader's
+ *      traveling wind-gust wave & elastic cantilever branch bend!
+ *   2. GUST-COUPLED LEAF & PETAL SHEDDING: whenever a traveling breeze wave peaks and whips
+ *      an outer sprig, sakura petals / sunlit leaves / crimson autumn maple leaves / snow puffs
+ *      physically detach right from that moving sprig tip and sail leftward across the mirror lake!
+ *   3. LAKE TOUCHDOWN RIPPLES & FLOATING PETALS/LEAVES + NIGHTTIME GHIBLI FIREFLIES (Summer/Spring)!
  *   - ZERO boats / ZERO kayaks!
- *   - Detaches seasonal particles organically from the arching branches of the right-side ancient tree
- *     and carries them gracefully leftward across the open mirror lake on gentle alpine gusts:
- *       1. Spring (0): Hand-painted notched sakura cherry petals in blush pink, rose & warm ivory,
- *          tumbling with 3D foreshortening; petals touching the lake spawn concentric ripple rings
- *          and float gently along the mirror surface!
- *       2. Summer (1): Sunlit green leaves & warm floating pollen motes in Day/Sunset, transforming
- *          into softly pulsing Studio Ghibli fireflies dancing near the boughs & mirror lake at Night!
- *       3. Autumn (2): Rich 5-point Japanese maple & pointed oak leaves in vermilion, crimson,
- *          burnt-orange & honey-gold fluttering off the crown and landing with gentle water ripples!
- *       4. Winter (3): Soft multi-depth snowflakes drifting silently across the sky & shaking softly
- *          off the snow-dusted ancient limbs!
- *   - Smoothly controlled by `seasonWeights` (Spring/Summer/Autumn/Winter), `foliageFall` (0..1.5),
- *     `flow` (0..2.0), and time-of-day (`sunset`, `night`).
  */
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const lerp  = (a, b, t) => a + (b - a) * t;
 const rand  = (a, b) => a + Math.random() * (b - a);
 
 const HORIZON_Y = 0.685;
 
 // Authentic Kazuo Oga seasonal particle color palettes
-const SPRING_PALETTE = ['#FCE0E9', '#F8BDD0', '#F3A1BE', '#FFEBF0', '#E88EAC'];
+const SPRING_PALETTE      = ['#FCE0E9', '#F8BDD0', '#F3A1BE', '#FFEBF0', '#E88EAC'];
 const SUMMER_LEAF_PALETTE = ['#7DB456', '#5F9A44', '#A4C860', '#488240'];
-const AUTUMN_PALETTE = ['#D8482A', '#E67A2E', '#F0B23A', '#B82E24', '#C95A28', '#E09630'];
+const AUTUMN_PALETTE      = ['#D8482A', '#E67A2E', '#F0B23A', '#B82E24', '#C95A28', '#E09630'];
+
+// Exact 36 hand-placed articulated hand-painted foliage tufts across the canopy rim & 'ke la' gaps!
+// Format: [treeU, treeV, clusterCellIdx, sizeNorm, pivotX, pivotY, stiffness, damping, sailArea]
+// Cells 0..8 & 10 match each exact lighting zone of our 1024x1024 Kazuo Oga paintings!
+const SPRIG_LAYOUT = [
+  // Far-left sweeping overhanging sunlit boughs (highest wind whip & visible leaf-gap opening!)
+  [0.095, 0.485, 0, 0.145,  0.30,  0.14, 15.0, 2.3, 1.35],
+  [0.145, 0.545, 0, 0.130,  0.28,  0.08, 17.0, 2.4, 1.25],
+  [0.165, 0.415, 1, 0.150,  0.28,  0.18, 16.5, 2.5, 1.20],
+  [0.235, 0.455, 1, 0.145,  0.25,  0.16, 18.0, 2.6, 1.15],
+  [0.245, 0.355, 2, 0.140,  0.24,  0.20, 19.0, 2.7, 1.10],
+  // Upper-left golden sunlit crown silhouette
+  [0.265, 0.255, 2, 0.155,  0.26,  0.22, 16.0, 2.4, 1.30],
+  [0.335, 0.185, 2, 0.150,  0.22,  0.28, 17.5, 2.5, 1.25],
+  [0.395, 0.145, 3, 0.150,  0.14,  0.32, 18.5, 2.6, 1.20],
+  [0.465, 0.105, 4, 0.150,  0.06,  0.34, 17.0, 2.5, 1.28],
+  [0.545, 0.085, 4, 0.155,  0.00,  0.34, 16.5, 2.4, 1.30],
+  [0.625, 0.115, 5, 0.145, -0.08,  0.32, 18.0, 2.6, 1.18],
+  [0.705, 0.135, 5, 0.150, -0.14,  0.30, 19.0, 2.7, 1.15],
+  // Upper-right & outer-right cool shaded crown
+  [0.795, 0.175, 6, 0.150, -0.22,  0.26, 20.0, 2.8, 1.10],
+  [0.865, 0.235, 6, 0.145, -0.26,  0.22, 19.5, 2.7, 1.12],
+  [0.915, 0.315, 7, 0.140, -0.30,  0.16, 18.0, 2.5, 1.22],
+  [0.945, 0.405, 7, 0.135, -0.30,  0.10, 17.5, 2.5, 1.20],
+  // Mid-canopy front sunlit tufts (create true 3D depth parallax over inner dark branches!)
+  [0.345, 0.305, 3, 0.140,  0.20,  0.20, 21.0, 2.9, 1.05],
+  [0.435, 0.255, 3, 0.145,  0.16,  0.24, 22.0, 3.0, 1.00],
+  [0.515, 0.215, 4, 0.140,  0.10,  0.26, 23.0, 3.1, 0.96],
+  [0.615, 0.225, 5, 0.140,  0.02,  0.26, 22.5, 3.0, 0.95],
+  [0.735, 0.265, 6, 0.135, -0.12,  0.22, 23.5, 3.1, 0.92],
+  [0.415, 0.395, 8, 0.145,  0.22,  0.18, 20.5, 2.8, 1.08],
+  [0.495, 0.365, 8, 0.140,  0.18,  0.20, 21.5, 2.9, 1.04],
+  [0.575, 0.325, 8, 0.135,  0.12,  0.22, 22.5, 3.0, 0.98],
+  [0.315, 0.475, 1, 0.135,  0.26,  0.14, 18.5, 2.6, 1.16],
+  // Lower-left hanging shaded boughs overhanging the mirror lake!
+  [0.345, 0.615, 10, 0.145,  0.26, -0.10, 14.5, 2.2, 1.38],
+  [0.425, 0.655, 10, 0.135,  0.22, -0.14, 15.5, 2.3, 1.32],
+  [0.475, 0.565, 8,  0.130,  0.20, -0.06, 18.5, 2.6, 1.15],
+  [0.245, 0.535, 0,  0.125,  0.28,  0.04, 16.0, 2.3, 1.28],
+  [0.395, 0.515, 1,  0.130,  0.22,  0.06, 19.5, 2.7, 1.10],
+  // Delicate outer silhouette edge accent tufts (maximize crisp rustling 'ke la' visibility!)
+  [0.195, 0.295, 2,  0.120,  0.28,  0.20, 14.0, 2.1, 1.42],
+  [0.295, 0.155, 3,  0.125,  0.20,  0.28, 15.0, 2.2, 1.36],
+  [0.585, 0.065, 4,  0.120,  0.00,  0.34, 14.5, 2.2, 1.40],
+  [0.755, 0.115, 5,  0.125, -0.16,  0.30, 16.0, 2.4, 1.28],
+  [0.885, 0.185, 6,  0.120, -0.26,  0.24, 15.5, 2.3, 1.30],
+  [0.895, 0.455, 7,  0.125, -0.28,  0.08, 16.5, 2.4, 1.24]
+];
 
 function createDynamicTexture(gl) {
   const tex = gl.createTexture();
@@ -39,7 +82,17 @@ function createDynamicTexture(gl) {
   return tex;
 }
 
-export function createAlpineLakeActorsController(gl) {
+// Shared deterministic traveling wind-gust wave (100% synchronized with evalTreeWindGust in alpinelake-shader.js!)
+function evalTreeWindGust(tuvX, tuvY, flowT) {
+  const wavePos = tuvX * 3.4 + tuvY * 0.95 + flowT * 1.42;
+  const primary = 0.5 + 0.5 * Math.sin(wavePos);
+  const swell   = 0.5 + 0.5 * Math.sin(wavePos * 0.43 + 1.85);
+  const gustEnv = Math.pow(primary * 0.62 + swell * 0.38, 1.75);
+  const eddy    = 0.22 * Math.sin(tuvX * 9.5 + flowT * 2.35) * Math.cos(tuvY * 7.8 - flowT * 1.65);
+  return 0.22 + gustEnv * 0.95 + eddy;
+}
+
+export function createAlpineLakeActorsController(gl, onReady) {
   const canvas = document.createElement('canvas');
   canvas.width = 960;
   canvas.height = 540;
@@ -51,11 +104,39 @@ export function createAlpineLakeActorsController(gl) {
   let scale = 0.75;
   let lastSimT = 0;
 
-  // Pool of airborne seasonal particles (petals / leaves / snowflakes)
-  const MAX_AIR = 135;
-  const air = [];
+  // Load 3 genuine hand-painted Kazuo Oga foliage cluster atlases (Spring / Summer / Autumn)
+  const clusterImgs = [null, null, null];
+  ['spring', 'summer', 'autumn'].forEach((name, idx) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      clusterImgs[idx] = img;
+      onReady?.();
+    };
+    img.onerror = () => console.warn('[alpinelake] cluster atlas failed:', name);
+    img.src = `assets/alpinelake-clusters-${name}.webp?v=al4`;
+  });
 
-  // Pool of gentle lake-surface floating petals/leaves & expanding concentric ripple rings
+  // Build 36 spring-damper articulated foliage sprig physics bodies!
+  const sprigs = SPRIG_LAYOUT.map((spec, i) => ({
+    tu: spec[0],
+    tv: spec[1],
+    cell: spec[2],
+    size: spec[3],
+    px: spec[4],
+    py: spec[5],
+    k: spec[6],
+    c: spec[7],
+    sail: spec[8],
+    theta: 0,
+    omega: 0,
+    flutterPhase: (i * 1.6180339) % (Math.PI * 2),
+    shedCooldown: rand(0.2, 2.2)
+  }));
+
+  // Pool of airborne seasonal particles (petals / leaves / snowflakes)
+  const MAX_AIR = 145;
+  const air = [];
   const ripples = [];
   const floaters = [];
 
@@ -63,14 +144,14 @@ export function createAlpineLakeActorsController(gl) {
   const MAX_FIREFLIES = 28;
   const fireflies = [];
 
-  function getTreeSpanNorm() {
+  function getTreeBox() {
     const aspect = viewW / Math.max(1, viewH);
-    const w = Math.min(0.82, 1.02 / Math.max(0.85, aspect));
-    return { left: 1.0 - w, width: w };
+    const h = 1.02;
+    const w = Math.min(0.82, h / Math.max(0.85, aspect));
+    return { x: 1.0 - w, y: 1.0 - h, w, h };
   }
 
   function pickDominantSeason(sw) {
-    // Weighted random draw so during transitions both outgoing and incoming seasonal particles mix organically!
     const r = Math.random();
     if (r < sw[0]) return 0;
     if (r < sw[0] + sw[1]) return 1;
@@ -78,23 +159,22 @@ export function createAlpineLakeActorsController(gl) {
     return 3;
   }
 
-  function spawnAirParticle(p, sw, scatterInitial = false) {
+  function spawnAirParticle(p, sw, scatterInitial = false, originUV = null, gustBoost = 1.0) {
     const kind = pickDominantSeason(sw);
-    const span = getTreeSpanNorm();
+    const box = getTreeBox();
     p.kind = kind;
     p.phase = rand(0, Math.PI * 2);
-    p.spinSpeed = rand(1.2, 3.2) * (Math.random() < 0.5 ? 1 : -1);
+    p.spinSpeed = rand(1.4, 3.6) * (Math.random() < 0.5 ? 1 : -1);
     p.rot = rand(0, Math.PI * 2);
-    p.swayFreq = rand(0.9, 2.2);
-    p.swayAmp = rand(0.012, 0.032);
+    p.swayFreq = rand(1.0, 2.3);
+    p.swayAmp = rand(0.014, 0.036);
     p.age = 0;
 
     if (kind === 3) {
-      // Winter snow: drifts across the entire alpine sky + extra flakes shaking softly from the snowy tree boughs!
-      const fromTree = Math.random() < 0.35;
-      p.u = scatterInitial ? rand(-0.04, 1.04) : (fromTree ? span.left + rand(0.10, 0.96) * span.width : rand(-0.02, 1.08));
-      p.v = scatterInitial ? rand(-0.04, 0.96) : (fromTree ? rand(0.10, 0.58) : rand(-0.08, -0.01));
-      p.vx = rand(-0.028, -0.008);
+      const fromTree = originUV !== null || Math.random() < 0.38;
+      p.u = originUV ? originUV.u : (scatterInitial ? rand(-0.04, 1.04) : (fromTree ? box.x + rand(0.10, 0.96) * box.w : rand(-0.02, 1.08)));
+      p.v = originUV ? originUV.v : (scatterInitial ? rand(-0.04, 0.96) : (fromTree ? rand(0.10, 0.58) : rand(-0.08, -0.01)));
+      p.vx = rand(-0.032, -0.009) * gustBoost;
       p.vy = rand(0.040, 0.088);
       p.size = rand(1.8, 4.8);
       p.color = Math.random() < 0.7 ? '#FFFFFF' : '#E3F0FC';
@@ -102,51 +182,48 @@ export function createAlpineLakeActorsController(gl) {
       p.life = rand(11, 20);
       p.canLand = Math.random() < 0.16;
     } else if (kind === 0) {
-      // Spring Sakura: detaches right out of the pink cherry blossom canopy and flutters leftward over the lake!
-      if (scatterInitial) {
-        p.u = rand(0.08, 0.98);
-        p.v = rand(0.10, 0.88);
+      if (originUV) {
+        p.u = originUV.u; p.v = originUV.v;
+      } else if (scatterInitial) {
+        p.u = rand(0.08, 0.98); p.v = rand(0.10, 0.88);
       } else {
-        p.u = span.left + rand(0.08, 0.96) * span.width;
-        p.v = rand(0.08, 0.62);
+        p.u = box.x + rand(0.08, 0.94) * box.w; p.v = rand(0.08, 0.62);
       }
-      p.vx = rand(-0.068, -0.024);
-      p.vy = rand(0.026, 0.062);
+      p.vx = rand(-0.072, -0.028) * gustBoost;
+      p.vy = rand(0.024, 0.060);
       p.size = rand(3.6, 7.2);
       p.color = SPRING_PALETTE[(Math.random() * SPRING_PALETTE.length) | 0];
       p.alpha = rand(0.76, 0.98);
       p.life = rand(8, 16);
       p.canLand = Math.random() < 0.34;
     } else if (kind === 2) {
-      // Autumn Maple: rich crimson & golden leaves spiraling off the tree boughs onto the lake!
-      if (scatterInitial) {
-        p.u = rand(0.06, 0.98);
-        p.v = rand(0.10, 0.88);
+      if (originUV) {
+        p.u = originUV.u; p.v = originUV.v;
+      } else if (scatterInitial) {
+        p.u = rand(0.06, 0.98); p.v = rand(0.10, 0.88);
       } else {
-        p.u = span.left + rand(0.06, 0.96) * span.width;
-        p.v = rand(0.08, 0.64);
+        p.u = box.x + rand(0.06, 0.94) * box.w; p.v = rand(0.08, 0.64);
       }
-      p.vx = rand(-0.062, -0.020);
-      p.vy = rand(0.032, 0.072);
+      p.vx = rand(-0.068, -0.024) * gustBoost;
+      p.vy = rand(0.030, 0.072);
       p.size = rand(4.8, 9.2);
       p.color = AUTUMN_PALETTE[(Math.random() * AUTUMN_PALETTE.length) | 0];
       p.alpha = rand(0.82, 0.98);
       p.life = rand(8, 15);
-      p.shape = Math.random() < 0.65 ? 0 : 1; // 0 = 5-point maple, 1 = oak/oval leaf
+      p.shape = Math.random() < 0.65 ? 0 : 1;
       p.canLand = Math.random() < 0.36;
     } else {
-      // Summer: ~45% breezy green leaves + ~55% soft sunlit golden dandelion/pollen motes!
-      const isMote = Math.random() < 0.55;
+      const isMote = originUV ? false : Math.random() < 0.52;
       p.isMote = isMote;
-      if (scatterInitial) {
-        p.u = rand(0.08, 0.98);
-        p.v = rand(0.10, 0.84);
+      if (originUV) {
+        p.u = originUV.u; p.v = originUV.v;
+      } else if (scatterInitial) {
+        p.u = rand(0.08, 0.98); p.v = rand(0.10, 0.84);
       } else {
-        p.u = span.left + rand(0.06, 0.94) * span.width;
-        p.v = rand(0.10, 0.64);
+        p.u = box.x + rand(0.06, 0.94) * box.w; p.v = rand(0.10, 0.64);
       }
-      p.vx = isMote ? rand(-0.032, -0.010) : rand(-0.056, -0.020);
-      p.vy = isMote ? rand(-0.008, 0.016) : rand(0.028, 0.058);
+      p.vx = (isMote ? rand(-0.032, -0.010) : rand(-0.060, -0.022)) * gustBoost;
+      p.vy = isMote ? rand(-0.008, 0.016) : rand(0.026, 0.056);
       p.size = isMote ? rand(1.6, 3.4) : rand(4.0, 7.2);
       p.color = isMote ? '#FFF9DA' : SUMMER_LEAF_PALETTE[(Math.random() * SUMMER_LEAF_PALETTE.length) | 0];
       p.alpha = isMote ? rand(0.45, 0.80) : rand(0.76, 0.96);
@@ -158,10 +235,10 @@ export function createAlpineLakeActorsController(gl) {
 
   function initFireflies() {
     fireflies.length = 0;
-    const span = getTreeSpanNorm();
+    const box = getTreeBox();
     for (let i = 0; i < MAX_FIREFLIES; i++) {
       fireflies.push({
-        u: span.left - 0.14 + Math.random() * (span.width + 0.12),
+        u: box.x - 0.14 + Math.random() * (box.w + 0.12),
         v: rand(0.28, 0.86),
         vx: rand(-0.014, 0.010),
         vy: rand(-0.009, 0.009),
@@ -172,7 +249,6 @@ export function createAlpineLakeActorsController(gl) {
     }
   }
 
-  // Initialize particle pool cleanly at Spring default
   for (let i = 0; i < MAX_AIR; i++) {
     const p = {};
     spawnAirParticle(p, [1, 0, 0, 0], true);
@@ -192,7 +268,26 @@ export function createAlpineLakeActorsController(gl) {
     }
   }
 
-  // Hand-painted notched Studio Ghibli Sakura Petal silhouette
+  // Forward elastic cantilever bend matching alpinelake-shader.js (exact inverse sign!)
+  function computeBentAnchor(tu, tv, flowT, woodFlex) {
+    const rx = tu - 0.80;
+    const ry = tv - 0.82;
+    const dist = Math.hypot(rx * 1.05, ry);
+    const reach = clamp((dist - 0.08) / 0.78, 0, 1);
+    const gust = evalTreeWindGust(tu, tv, flowT);
+    const bendAngle = (gust - 0.52) * 0.032 * reach * reach * woodFlex;
+    // Shader samples +bendAngle (inverse) -> forward visible tree rotates by -bendAngle!
+    const a = -bendAngle;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    return {
+      tu: 0.80 + (rx * ca - ry * sa),
+      tv: 0.82 + (rx * sa + ry * ca),
+      gust,
+      reach
+    };
+  }
+
   function drawSakuraPetal(x, y, sz, rot, tumble, color, alpha) {
     ctx.save();
     ctx.translate(x, y);
@@ -206,7 +301,6 @@ export function createAlpineLakeActorsController(gl) {
     ctx.bezierCurveTo(-sz * 0.92, sz * 0.35, -sz * 0.85, -sz * 0.65, 0, -sz * 0.95);
     ctx.closePath();
     ctx.fill();
-    // Subtle sunlit ivory inner highlight
     ctx.fillStyle = 'rgba(255, 250, 252, 0.36)';
     ctx.beginPath();
     ctx.ellipse(-sz * 0.16, -sz * 0.15, sz * 0.28, sz * 0.45, -0.3, 0, Math.PI * 2);
@@ -214,7 +308,6 @@ export function createAlpineLakeActorsController(gl) {
     ctx.restore();
   }
 
-  // Hand-painted 5-point Japanese Maple (Momiji) or pointed leaf silhouette
   function drawLeaf(x, y, sz, rot, tumble, color, alpha, isMaple) {
     ctx.save();
     ctx.translate(x, y);
@@ -224,7 +317,6 @@ export function createAlpineLakeActorsController(gl) {
     ctx.fillStyle = color;
     ctx.beginPath();
     if (isMaple) {
-      // Classic graceful 5-lobe Japanese maple star silhouette
       const pts = [
         [0, -1.05], [0.22, -0.45], [0.88, -0.52], [0.42, -0.05],
         [0.72, 0.55], [0.16, 0.36], [0, 0.82], [-0.16, 0.36],
@@ -234,7 +326,6 @@ export function createAlpineLakeActorsController(gl) {
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] * sz, pts[i][1] * sz);
       ctx.closePath();
     } else {
-      // Pointed camphor / oak leaf
       ctx.moveTo(0, -sz);
       ctx.quadraticCurveTo(sz * 0.72, -sz * 0.15, 0, sz);
       ctx.quadraticCurveTo(-sz * 0.72, -sz * 0.15, 0, -sz);
@@ -251,7 +342,7 @@ export function createAlpineLakeActorsController(gl) {
     const sunset = clamp(opts.sunset ?? 0, 0, 1);
     const night = clamp(opts.night ?? 0, 0, 1);
 
-    const dt = clamp(simT - lastSimT, 0, 0.06);
+    const dt = clamp(simT - lastSimT, 0, 0.05);
     lastSimT = simT;
     const fDt = dt * flow;
 
@@ -259,17 +350,79 @@ export function createAlpineLakeActorsController(gl) {
 
     const cw = canvas.width;
     const ch = canvas.height;
-    const span = getTreeSpanNorm();
+    const box = getTreeBox();
+    const treeWpx = box.w * cw;
+    const treeHpx = box.h * ch;
+    const woodFlex = 1.0 - sw[3] * 0.44;
+    const leafyVis = clamp(1.0 - sw[3], 0, 1);
 
-    // Active count scales smoothly with user's `foliageFall` slider (0 -> 0 particles, 0.85 -> rich poetic drift, 1.5 -> full storm!)
-    // Winter snow uses higher count; Summer day uses sparser breezy leaves & sunlit motes!
-    const seasonDensity = sw[0] * 0.78 + sw[1] * 0.38 + sw[2] * 0.72 + sw[3] * 1.00;
-    const activeCount = foliageFall <= 0.01 ? 0 : Math.min(MAX_AIR, Math.round(MAX_AIR * clamp(foliageFall * 0.82 * seasonDensity, 0, 1)));
+    // ---- 1. SIMULATE & DRAW 36 ARTICULATED SPRING-DAMPER FOLIAGE SPRIGS! ----
+    // Real Hooke's Law spring-damper physics: each hand-painted leaf tuft bends, twists in 3D,
+    // whips, and rebounds independently around its twig pivot as traveling gusts sweep the canopy!
+    const gustShedEvents = [];
+    const physDt = Math.min(0.032, fDt);
 
-    // Gentle organic wind gust pulsing across the lake
-    const gust = 1.0 + 0.32 * Math.sin(flowT * 0.42) + 0.16 * Math.sin(flowT * 1.15);
+    for (let i = 0; i < sprigs.length; i++) {
+      const sp = sprigs[i];
+      const bent = computeBentAnchor(sp.tu, sp.tv, flowT, woodFlex);
 
-    // ---- 1. Update & Draw Lake-Surface Touchdown Ripple Rings + Floating Petals/Leaves ----
+      if (physDt > 0.0002) {
+        // High-frequency turbulent vortex torque + primary traveling wind gust push!
+        const turb = Math.sin(flowT * (4.2 + (i % 7) * 0.65) + sp.flutterPhase) * 0.48
+                   + Math.cos(flowT * (7.1 + (i % 5) * 0.80) - sp.flutterPhase * 1.4) * 0.28;
+        const torque = -((bent.gust - 0.35) * 2.45 + turb * (0.45 + bent.gust * 0.85)) * sp.sail;
+        const accel = torque - sp.k * sp.theta - sp.c * sp.omega;
+        sp.omega = clamp(sp.omega + accel * physDt, -4.5, 4.5);
+        sp.theta = clamp(sp.theta + sp.omega * physDt, -0.36, 0.28);
+
+        // Gust-coupled leaf shedding: strong whipping sprig shakes loose fresh petals/leaves right from its tip!
+        sp.shedCooldown -= physDt;
+        if (foliageFall > 0.05 && sp.shedCooldown <= 0 && bent.gust > 0.78 && Math.abs(sp.omega) > 0.32 && gustShedEvents.length < 3) {
+          sp.shedCooldown = rand(1.8, 4.5) / clamp(foliageFall, 0.35, 1.5);
+          gustShedEvents.push({
+            u: box.x + bent.tu * box.w,
+            v: box.y + bent.tv * box.h,
+            gust: clamp(0.95 + bent.gust * 0.55, 1.0, 1.65)
+          });
+        }
+      }
+
+      if (leafyVis <= 0.01) continue;
+
+      // Render active seasonal hand-painted Kazuo Oga cluster sprites (smoothly cross-faded across Spring/Summer/Autumn!)
+      const cx = (box.x + bent.tu * box.w) * cw;
+      const cy = (box.y + bent.tv * box.h) * ch;
+      const drawW = sp.size * treeWpx;
+      const drawH = sp.size * treeHpx;
+      const pivX = sp.px * drawW;
+      const pivY = sp.py * drawH;
+
+      // Subtle 3D leaf-cluster twist foreshortening + elastic wind elongation!
+      const twistScaleX = 1.0 - Math.abs(sp.theta) * 0.22 + Math.sin(flowT * 5.8 + sp.flutterPhase) * 0.032 * bent.gust;
+      const twistScaleY = 1.0 + Math.sin(sp.theta) * 0.08 + Math.cos(flowT * 6.4 + sp.flutterPhase) * 0.028 * bent.gust;
+
+      const cellCol = sp.cell % 4;
+      const cellRow = (sp.cell / 4) | 0;
+      const sx = cellCol * 256;
+      const sy = cellRow * 256;
+
+      ctx.save();
+      ctx.translate(cx + pivX, cy + pivY);
+      ctx.rotate(sp.theta);
+      ctx.scale(twistScaleX, twistScaleY);
+
+      for (let sIdx = 0; sIdx < 3; sIdx++) {
+        const wSeas = sw[sIdx];
+        const cImg = clusterImgs[sIdx];
+        if (wSeas <= 0.015 || !cImg) continue;
+        // Blend cleanly onto foreground tree canopy with natural depth translucency (~0.88)
+        ctx.globalAlpha = clamp(wSeas * 0.88 * leafyVis, 0, 0.92);
+        ctx.drawImage(cImg, sx, sy, 256, 256, -drawW * 0.5 - pivX, -drawH * 0.5 - pivY, drawW, drawH);
+      }
+      ctx.restore();
+    }
+
+    // ---- 2. Update & Draw Lake-Surface Touchdown Ripple Rings + Floating Petals/Leaves ----
     const ringRgb = night > 0.5 ? '170, 214, 246' : (sunset > 0.4 ? '255, 212, 174' : '242, 250, 255');
     for (let i = ripples.length - 1; i >= 0; i--) {
       const r = ripples[i];
@@ -278,10 +431,11 @@ export function createAlpineLakeActorsController(gl) {
         ripples.splice(i, 1);
         continue;
       }
+      if (r.age < 0) continue;
       const p = r.age / r.life;
       const lf = 1.0 - p;
       const rx = (3.0 + p * r.maxR) * scale;
-      const ry = rx * 0.22; // Perspective-flat mirror lake ellipse!
+      const ry = rx * 0.22;
       ctx.strokeStyle = `rgba(${ringRgb}, ${(lf * lf * 0.48).toFixed(3)})`;
       ctx.lineWidth = Math.max(0.75, 1.25 * scale * lf);
       ctx.beginPath();
@@ -302,7 +456,6 @@ export function createAlpineLakeActorsController(gl) {
       const fx = fl.u * cw;
       const fy = fl.v * ch;
       const sz = fl.size * scale;
-      // Soft faint reflection directly beneath floating petal/leaf
       ctx.save();
       ctx.globalAlpha = fade * 0.28;
       ctx.fillStyle = fl.color;
@@ -310,7 +463,6 @@ export function createAlpineLakeActorsController(gl) {
       ctx.ellipse(fx, fy + 2.2 * scale, sz * 0.9, sz * 0.25, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      // Floating foreshortened petal/leaf sitting flat on water
       ctx.save();
       ctx.translate(fx, fy);
       ctx.scale(1.0, 0.34);
@@ -323,32 +475,38 @@ export function createAlpineLakeActorsController(gl) {
       ctx.restore();
     }
 
-    // ---- 2. Update & Draw Airborne Seasonal Petals / Leaves / Snowflakes ----
+    // ---- 3. Update & Draw Airborne Seasonal Petals / Leaves / Snowflakes ----
+    const seasonDensity = sw[0] * 0.82 + sw[1] * 0.40 + sw[2] * 0.78 + sw[3] * 1.00;
+    const activeCount = foliageFall <= 0.01 ? 0 : Math.min(MAX_AIR, Math.round(MAX_AIR * clamp(foliageFall * 0.84 * seasonDensity, 0, 1)));
+
+    // Inject gust-shed particles directly into any recycled/oldest air slots!
+    let shedCursor = 0;
+    const gustGlobal = evalTreeWindGust(0.45, 0.40, flowT);
+
     for (let i = 0; i < activeCount; i++) {
       const p = air[i];
       p.age += fDt;
 
-      // Gently retire mismatched particles faster during a season switch so transitions feel snappy & magical!
       const kindWeight = sw[p.kind] ?? 0;
       const seasonalFade = clamp(kindWeight * 1.45, 0, 1);
       if (kindWeight < 0.04 && p.age > 0.6) {
-        spawnAirParticle(p, sw, false);
+        const ev = gustShedEvents[shedCursor++];
+        spawnAirParticle(p, sw, false, ev || null, ev ? ev.gust : 1.0);
         continue;
       }
 
+      const localGust = 0.75 + 0.65 * gustGlobal;
       const swayX = Math.sin(flowT * p.swayFreq + p.phase) * p.swayAmp;
       const flutterY = Math.cos(flowT * (p.swayFreq * 1.35) + p.phase) * (p.swayAmp * 0.45);
-      p.u += (p.vx * gust + swayX * 0.55) * fDt;
+      p.u += (p.vx * localGust + swayX * 0.55) * fDt;
       p.v += (p.vy + flutterY * 0.45) * fDt;
       p.rot += p.spinSpeed * fDt;
 
-      // Check gentle lake-surface landing (only over open water left of the foreground rocky bank!)
-      const overOpenWater = p.u < (span.left + span.width * 0.38) && p.v >= p.landV && p.v > HORIZON_Y + 0.025;
+      const overOpenWater = p.u < (box.x + box.w * 0.36) && p.v >= p.landV && p.v > HORIZON_Y + 0.025;
       if (p.canLand && overOpenWater && fDt > 0.0005) {
         if (ripples.length < 28) {
           ripples.push({ u: p.u, v: p.v, age: 0, life: 2.6, maxR: p.kind === 3 ? 11 : 22 });
           if (p.kind !== 3) {
-            // Subtle secondary outer echo ring for sakura & autumn leaves!
             ripples.push({ u: p.u, v: p.v, age: -0.32, life: 2.9, maxR: 28 });
           }
         }
@@ -359,12 +517,14 @@ export function createAlpineLakeActorsController(gl) {
             size: p.size * 0.85, color: p.color, age: 0, life: rand(5.5, 9.5)
           });
         }
-        spawnAirParticle(p, sw, false);
+        const ev = gustShedEvents[shedCursor++];
+        spawnAirParticle(p, sw, false, ev || null, ev ? ev.gust : 1.0);
         continue;
       }
 
       if (p.age >= p.life || p.u < -0.06 || p.v > 1.05 || p.v < -0.14) {
-        spawnAirParticle(p, sw, false);
+        const ev = gustShedEvents[shedCursor++];
+        spawnAirParticle(p, sw, false, ev || null, ev ? ev.gust : 1.0);
         continue;
       }
 
@@ -383,7 +543,6 @@ export function createAlpineLakeActorsController(gl) {
       } else if (p.kind === 2) {
         drawLeaf(px, py, sz, p.rot, tumble, p.color, alpha, p.shape === 0);
       } else if (p.kind === 3) {
-        // Soft painterly snowflake puff
         const g = ctx.createRadialGradient(px, py, 0, px, py, sz * 1.15);
         g.addColorStop(0.0, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
         g.addColorStop(0.55, `rgba(235, 246, 255, ${(alpha * 0.62).toFixed(3)})`);
@@ -393,7 +552,6 @@ export function createAlpineLakeActorsController(gl) {
         ctx.arc(px, py, sz * 1.15, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.isMote) {
-        // Warm sunlit summer pollen/dandelion mote (fades out at Night as fireflies take over!)
         const dayVis = alpha * (1.0 - night * 0.85);
         if (dayVis > 0.01) {
           const g = ctx.createRadialGradient(px, py, 0, px, py, sz * 1.6);
@@ -409,7 +567,7 @@ export function createAlpineLakeActorsController(gl) {
       }
     }
 
-    // ---- 3. Magical Studio Ghibli Night Fireflies (Summer & Warm Spring Nights!) ----
+    // ---- 4. Magical Studio Ghibli Night Fireflies (Summer & Warm Spring Nights!) ----
     const fireflyVis = clamp((sw[1] * 1.0 + sw[0] * 0.45) * smoothstep(0.18, 0.72, night) * clamp(foliageFall, 0, 1.35), 0, 1.2);
     if (fireflyVis > 0.01) {
       const fCount = Math.min(MAX_FIREFLIES, Math.round(MAX_FIREFLIES * Math.min(1, fireflyVis)));
@@ -417,7 +575,6 @@ export function createAlpineLakeActorsController(gl) {
         const f = fireflies[i];
         f.u += (f.vx + Math.sin(flowT * 0.7 + f.phase) * 0.012) * fDt;
         f.v += (f.vy + Math.cos(flowT * 0.9 + f.phase * 1.3) * 0.008) * fDt;
-        // Gently wrap inside the lakeside tree & open shore habitat
         if (f.u < 0.18) f.u = 0.96;
         if (f.u > 0.98) f.u = 0.22;
         if (f.v < 0.22) f.vy = Math.abs(f.vy);

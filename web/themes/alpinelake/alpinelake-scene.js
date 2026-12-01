@@ -83,6 +83,7 @@ function bindUniforms(program) {
     uCloudsTex: gl.getUniformLocation(program, 'uCloudsTex'),
     uTreeTexA: gl.getUniformLocation(program, 'uTreeTexA'),
     uTreeTexB: gl.getUniformLocation(program, 'uTreeTexB'),
+    uTreeRigTex: gl.getUniformLocation(program, 'uTreeRigTex'),
     uActorsTex: gl.getUniformLocation(program, 'uActorsTex'),
     uMoonTex: gl.getUniformLocation(program, 'uMoonTex'),
     uRes: gl.getUniformLocation(program, 'uRes'),
@@ -171,7 +172,9 @@ let moonPhase = 0.5;
 // Position Moon in the open left-center Ghibli sky so it shines cleanly beside the overarching tree!
 const moonAnchor = { u: 0.28, v: 0.20, r: 42 };
 
-const actors = createAlpineLakeActorsController(gl);
+const actors = createAlpineLakeActorsController(gl, () => {
+  if (paused) renderFrame(simTime, true);
+});
 const moonSurface = createMoonSurfaceLoader(gl, () => {
   if (paused) renderFrame(simTime, false);
 });
@@ -179,9 +182,10 @@ const onArtReady = () => {
   if (paused) renderFrame(simTime, false);
 };
 
-const mtnTex    = createArtTexture(gl, 'assets/alpinelake-mountains.webp?v=al3', false, [0, 0, 0, 0], onArtReady);
-const cloudsTex = createArtTexture(gl, 'assets/seatrain-clouds.webp',            true,  [0, 0, 0, 0], onArtReady);
-const treeTex   = [
+const mtnTex     = createArtTexture(gl, 'assets/alpinelake-mountains.webp?v=al3', false, [0, 0, 0, 0], onArtReady);
+const cloudsTex  = createArtTexture(gl, 'assets/seatrain-clouds.webp',            true,  [0, 0, 0, 0], onArtReady);
+const treeRigTex = createArtTexture(gl, 'assets/alpinelake-tree-rig.webp?v=al4',  false, [0, 0, 0, 0], onArtReady);
+const treeTex    = [
   createArtTexture(gl, 'assets/alpinelake-tree-spring.webp?v=al3', false, [0, 0, 0, 0], onArtReady),
   createArtTexture(gl, 'assets/alpinelake-tree-summer.webp?v=al3', false, [0, 0, 0, 0], onArtReady),
   createArtTexture(gl, 'assets/alpinelake-tree-autumn.webp?v=al3', false, [0, 0, 0, 0], onArtReady),
@@ -372,12 +376,16 @@ function renderFrame(t, upload2d = true, forceSync = false) {
   gl.uniform1i(U.uTreeTexB, 6);
 
   gl.activeTexture(gl.TEXTURE7);
-  gl.bindTexture(gl.TEXTURE_2D, actors.actorsTexture);
-  gl.uniform1i(U.uActorsTex, 7);
+  gl.bindTexture(gl.TEXTURE_2D, treeRigTex);
+  gl.uniform1i(U.uTreeRigTex, 7);
 
   gl.activeTexture(gl.TEXTURE8);
+  gl.bindTexture(gl.TEXTURE_2D, actors.actorsTexture);
+  gl.uniform1i(U.uActorsTex, 8);
+
+  gl.activeTexture(gl.TEXTURE9);
   gl.bindTexture(gl.TEXTURE_2D, moonSurface.texture);
-  gl.uniform1i(U.uMoonTex, 8);
+  gl.uniform1i(U.uMoonTex, 9);
 
   gl.uniform2f(U.uRes, glCanvas.width, glCanvas.height);
   gl.uniform2f(U.uGrid, field.gw, field.gh);
