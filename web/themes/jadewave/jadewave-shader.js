@@ -267,7 +267,7 @@ void main() {
   // Reflected 3D Astronomical Moon Disc on upper dark steel-blue sea (Night)
   applyUpperSeaMoon(col, pCss, drift, upperMask, uWaveTime, uNight, uMoonPhase);
 
-  // ---- 4. Submerged Dolphins Swimming INSIDE the Glowing Translucent Jade Barrel (`uUnderTex`)! ----
+  // ---- 4. Submerged Dolphins Swimming INSIDE the Glowing Translucent Jade Barrel (uUnderTex)! ----
   // Gently refract dolphins behind the curving glass water wall + glaze with live local translucent jade!
   vec2 underRefrUv = clamp(screenUv + (barrelBreath * 0.95 + nFlowB * 0.0028) * barrelMask, 0.001, 0.999);
   vec4 underDolph = texture(uUnderTex, underRefrUv);
@@ -316,7 +316,7 @@ void main() {
   vec3 mistCol    = mix(mix(vec3(0.92, 0.98, 1.00), vec3(1.00, 0.88, 0.80), uSunset), vec3(0.45, 0.68, 0.86), uNight);
   col = mix(col, mistCol, crestMist * mistWisp * clamp(uSpray, 0.0, 1.4) * 0.22);
 
-  // ---- 6. Foreground Windswept Spindrift Spray Plumes & Playful Breaching Dolphin (`uOverTex`)! ----
+  // ---- 6. Foreground Windswept Spindrift Spray Plumes & Playful Breaching Dolphin (uOverTex)! ----
   vec4 overSample = texture(uOverTex, screenUv);
   if (overSample.a > 0.004) {
     vec3 oCol = clamp(overSample.rgb / overSample.a, 0.0, 1.0);
