@@ -24,7 +24,6 @@ const PARAM_DEPS = {
   mischief: { parent: 'showFriends', min: 0.5 },
   showBubbles: { parent: 'showFriends', min: 0.5 },
   dolphinCount: { parent: 'showDolphins', min: 0.5 },
-  showBreach: { parent: 'showDolphins', min: 0.5 },
   // Sea Railway exterior-only controls (hidden cleanly in Inside Cabin view)
   clouds: { parent: 'viewMode', equals: 0, hide: true },
   ripple: { parent: 'viewMode', equals: 0, hide: true },

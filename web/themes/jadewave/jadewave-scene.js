@@ -32,8 +32,7 @@ const DEFAULTS = {
   spray: 0.85,
   biolum: 0.85,
   showDolphins: 1,
-  dolphinCount: 3,
-  showBreach: 1
+  dolphinCount: 2
 };
 const P = { ...DEFAULTS };
 
@@ -282,7 +281,6 @@ function renderFrame(t, upload2d = true, forceSync = false) {
     actors.updateAndRender(t, waveTime, sampleIconSdfCpu, {
       showDolphins: P.showDolphins,
       dolphinCount: P.dolphinCount,
-      showBreach: P.showBreach,
       spray: P.spray,
       flow: P.flow,
       adaptive: P.adaptive

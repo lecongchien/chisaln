@@ -570,22 +570,12 @@
             {
               "key": "dolphinCount",
               "label": { "vi": "Số lượng cá heo", "en": "Pod Size" },
-              "hint": { "vi": "Số chú cá heo bơi ở các lớp nông sâu khác nhau trong lòng sóng", "en": "Number of dolphins swimming at layered depths inside the wave" },
+              "hint": { "vi": "Số chú cá heo bơi trong lòng sóng ngọc (mặc định 2 chú: 1 chú rẽ sóng sát mặt & 1 chú bơi sâu)", "en": "Number of dolphins gliding inside the jade barrel (default 2: hero fin-skimmer + deeper companion)" },
               "min": 1,
               "max": 4,
               "step": 1,
-              "default": 3,
+              "default": 2,
               "unit": ""
-            },
-            {
-              "key": "showBreach",
-              "label": { "vi": "Cá heo phóng vọt đỉnh sóng", "en": "Playful Crest Breach" },
-              "hint": { "vi": "Thỉnh thoảng một chú cá heo phóng vọt qua đỉnh sóng tạo tia nước bắn", "en": "Occasionally have a playful dolphin leap gracefully out over the wave lip" },
-              "options": {
-                "vi": ["Tắt", "Bật"],
-                "en": ["Off", "On"]
-              },
-              "default": 1
             }
           ]
         }

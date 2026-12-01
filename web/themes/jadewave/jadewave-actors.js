@@ -1,13 +1,15 @@
 /**
- * Jade Wave & Dolphins Actors Controller — Studio Ghibli Living Ocean Pod & Spindrift Spray
+ * Jade Wave & Dolphins Actors Controller — Studio Ghibli Living Ocean Pod & Dorsal-Fin Surface Slice
  * Drives two crisp 2D Canvas GPU textures aligned 1:1 with `jadewave-plate.webp` aspect-cover UVs:
- *   1. `underTexture` — Pod of 2-4 graceful hand-painted Studio Ghibli dolphins swimming rightward
- *                       INSIDE the glowing translucent emerald barrel wave at layered depths
- *                       (foreground hero dolphin + deeper ghostly jade-tinted companions +
- *                       subtle slipstream micro-bubbles & nighttime bioluminescent wakes!).
- *   2. `overTexture`  — Continuous feathery offshore-wind spindrift mist plumes & sparkling spray
- *                       droplets peeling up-left off the curling wave crest + an occasional
- *                       playful breaching dolphin arcing gracefully out over the wave lip!
+ *   1. `underTexture` — Pod of 1-4 graceful hand-painted Studio Ghibli dolphins gliding smoothly
+ *                       in the iconic lower-middle translucent emerald wave pocket (`v ~ 0.63..0.72`),
+ *                       with layered depth transparency (crisp foreground hero dolphin + softer
+ *                       deeper jade-tinted companion dolphin + subtle tail micro-bubbles).
+ *   2. `overTexture`  — Crisp dorsal-fin tip slicing cleanly through the front glass wave face
+ *                       (throwing a delicate, lively white gouache water-spray rooster-tail &
+ *                       sparkling droplets straight off the dorsal fin tip!) + continuous feathery
+ *                       offshore-wind spindrift mist plumes peeling up-left off the curling crest.
+ *                       Zero jumping/breaching out of the wave!
  */
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -21,13 +23,12 @@ const rand = (seed) => {
   return x - Math.floor(x);
 };
 
-// 2x2 dolphin sprite atlas (1024x1024):
-// 0 = glide tail-up, 1 = glide tail-down, 2 = upward breach arc, 3 = downward re-entry dive
+// 2x2 dolphin sprite atlas (1024x1024): Cell 0 = glide tail-up, Cell 1 = glide tail-down
+// Exact measured normalized dorsal-fin tip offsets from cell center (256, 256):
+//   Cell 0: (-0.0312, -0.1230), Cell 1: (-0.0508, -0.1562)
 const DOLPHIN_CELLS = [
-  { sx: 0,   sy: 0,   sw: 512, sh: 512 },
-  { sx: 512, sy: 0,   sw: 512, sh: 512 },
-  { sx: 0,   sy: 512, sw: 512, sh: 512 },
-  { sx: 512, sy: 512, sw: 512, sh: 512 }
+  { sx: 0,   sy: 0, sw: 512, sh: 512, finX: -0.0312, finY: -0.1230 },
+  { sx: 512, sy: 0, sw: 512, sh: 512, finX: -0.0508, finY: -0.1562 }
 ];
 
 function createDynamicTexture(gl) {
@@ -70,30 +71,30 @@ export function createJadeWaveActorsController(gl, onReady) {
   let scale = 0.5;
   let lastSimT = 0;
 
-  // Pod of 4 dolphins (count slider shows first 1..4) — layered depths inside the jade barrel!
+  // Pod of 4 dolphins (default dolphinCount = 2 -> exact iconic hero + deeper companion pairing!)
+  // All glide serenely inside the iconic lower-middle emerald wave pocket (v ~ 0.63..0.72), zero leaping!
   const pod = [
-    // 0: Hero foreground dolphin gliding boldly right behind the crystal glass wall
-    { u: 0.56, baseV: 0.615, ampV: 0.032, speed: 0.044, sizeFactor: 0.225, alpha: 0.95, strokeFreq: 2.35, phase: 0.2, trail: [] },
-    // 1: Deeper companion dolphin swimming softly behind & slightly lower-left (exact iconic photo pairing!)
-    { u: 0.37, baseV: 0.665, ampV: 0.026, speed: 0.038, sizeFactor: 0.185, alpha: 0.64, strokeFreq: 2.10, phase: 2.4, trail: [] },
-    // 2: Mid-depth graceful swimmer cruising higher near the glowing emerald crest
-    { u: 0.84, baseV: 0.555, ampV: 0.028, speed: 0.041, sizeFactor: 0.155, alpha: 0.74, strokeFreq: 2.55, phase: 4.1, trail: [] },
-    // 3: Distant deep-jade silhouette gliding serenely through the back of the wave
-    { u: 0.18, baseV: 0.640, ampV: 0.022, speed: 0.034, sizeFactor: 0.138, alpha: 0.48, strokeFreq: 1.95, phase: 5.3, trail: [] }
+    // 0: Hero surface-skimming dolphin — body just behind glass face, dorsal fin slicing front surface with crisp white wake!
+    {
+      u: 0.57, baseV: 0.664, ampV: 0.011, speed: 0.040, sizeFactor: 0.178, alpha: 0.95,
+      strokeFreq: 2.25, phase: 0.3, skimsSurface: true, trail: [], finSpray: [], finSpawnAcc: 0
+    },
+    // 1: Deeper submerged companion trailing slightly lower-left inside the translucent jade wave wall
+    {
+      u: 0.35, baseV: 0.708, ampV: 0.009, speed: 0.036, sizeFactor: 0.152, alpha: 0.56,
+      strokeFreq: 2.05, phase: 2.3, skimsSurface: false, trail: [], finSpray: [], finSpawnAcc: 0
+    },
+    // 2: Optional 3rd dolphin surfing further along the emerald face (skims surface softly)
+    {
+      u: 0.86, baseV: 0.638, ampV: 0.012, speed: 0.039, sizeFactor: 0.160, alpha: 0.88,
+      strokeFreq: 2.40, phase: 4.1, skimsSurface: true, trail: [], finSpray: [], finSpawnAcc: 0
+    },
+    // 3: Optional 4th distant deep-jade companion gliding behind
+    {
+      u: 0.19, baseV: 0.692, ampV: 0.009, speed: 0.033, sizeFactor: 0.135, alpha: 0.45,
+      strokeFreq: 1.90, phase: 5.2, skimsSurface: false, trail: [], finSpray: [], finSpawnAcc: 0
+    }
   ];
-
-  // Occasional playful breaching dolphin leaping gracefully above the wave crest!
-  const breacher = {
-    active: false,
-    cooldown: 6.5,     // First breach happens gently ~6.5s after opening so user sees it early!
-    t: 0,
-    dur: 2.15,
-    startU: 0.44,
-    spanU: 0.22,
-    peakLift: 0.20,
-    sizeFactor: 0.205,
-    splashes: []
-  };
 
   // Continuous feathery windswept spindrift mist puffs & spray droplets peeling off the curling crest
   const mistPuffs = [];
@@ -178,26 +179,29 @@ export function createJadeWaveActorsController(gl, onReady) {
     ctx.restore();
   }
 
-  function spawnBreachSplash(u, v, count, spread) {
-    for (let i = 0; i < count; i++) {
-      const ang = -Math.PI * (0.20 + rand(i * 19.7 + u * 97) * 0.65);
-      const spd = (0.045 + rand(i * 31.3 + v * 53) * 0.085) * spread;
-      breacher.splashes.push({
-        u,
-        v,
-        vx: Math.cos(ang) * spd - 0.018,
-        vy: Math.sin(ang) * spd * 1.45,
-        age: 0,
-        life: 0.65 + rand(i * 43.1) * 0.55,
-        r: (2.0 + rand(i * 61.9) * 3.8)
-      });
-    }
+  /**
+   * Draws ONLY the protruding upper dorsal fin tip cleanly onto `overCanvas` so the fin
+   * visibly breaks out through the glassy emerald wave face right above the water-slice wake!
+   */
+  function drawProtrudingDorsalFin(ctx, cellIdx, x, y, sizePx, angle, alpha, flexY = 1.0) {
+    if (!atlasReady || alpha <= 0.005) return;
+    const cell = DOLPHIN_CELLS[cellIdx];
+    ctx.save();
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(1.0, flexY);
+    // Tight soft clip around ONLY the dorsal fin rising above the back!
+    ctx.beginPath();
+    ctx.ellipse(cell.finX * sizePx + sizePx * 0.015, cell.finY * sizePx + sizePx * 0.024, sizePx * 0.088, sizePx * 0.056, 0.14, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(atlasImg, cell.sx, cell.sy, cell.sw, cell.sh, -sizePx * 0.5, -sizePx * 0.5, sizePx, sizePx);
+    ctx.restore();
   }
 
   function updateAndRender(simT, waveT, sampleIconSdf, opts = {}) {
     const showDolphins = opts.showDolphins ?? 1;
-    const dolphinCount = clamp(Math.round(opts.dolphinCount ?? 3), 1, 4);
-    const showBreach   = opts.showBreach ?? 1;
+    const dolphinCount = clamp(Math.round(opts.dolphinCount ?? 2), 1, 4);
     const sprayAmp     = clamp(opts.spray ?? 0.85, 0, 1.5);
     const flow         = Math.max(0, opts.flow ?? 1.0);
     const adaptive     = opts.adaptive ?? 1;
@@ -208,99 +212,12 @@ export function createJadeWaveActorsController(gl, onReady) {
 
     const minDim = Math.min(underCanvas.width, underCanvas.height);
 
-    // =========================================================================
-    // 1. UNDER LAYER: Pod of Graceful Dolphins Gliding INSIDE the Jade Barrel!
-    // =========================================================================
     uCtx.clearRect(0, 0, underCanvas.width, underCanvas.height);
-
-    if (showDolphins >= 0.5 && atlasReady) {
-      // Draw deeper dolphins FIRST so foreground hero dolphin cleanly overlaps deeper companions!
-      const activeIndices = [];
-      for (let i = 0; i < dolphinCount; i++) activeIndices.push(i);
-      activeIndices.sort((a, b) => pod[a].alpha - pod[b].alpha);
-
-      for (const idx of activeIndices) {
-        const d = pod[idx];
-        d.u += d.speed * fDt;
-        if (d.u > 1.14) {
-          d.u = 0.04 - rand(simT * 13.7 + idx * 7.3) * 0.08;
-          d.trail.length = 0;
-        }
-
-        // Smooth organic swimming arc inside the glowing green barrel wall
-        const swimWave = Math.sin(waveT * 0.88 + d.phase);
-        const swimDeriv = Math.cos(waveT * 0.88 + d.phase) * 0.88 * d.ampV;
-        let v = d.baseV + swimWave * d.ampV;
-
-        // Gentle adaptive icon avoidance: nudge swim lane slightly away from desktop icon clusters!
-        if (adaptive >= 0.5 && sampleIconSdf) {
-          const posProbe = plateToCanvasXY(d.u, v);
-          const cssX = posProbe.x / Math.max(0.01, scale);
-          const cssY = posProbe.y / Math.max(0.01, scale);
-          const sHere = sampleIconSdf(cssX, cssY);
-          if (sHere < 24) {
-            const sUp = sampleIconSdf(cssX, cssY - 28);
-            const sDn = sampleIconSdf(cssX, cssY + 28);
-            const nudge = (sUp > sDn ? -1 : 1) * sstep(24, -22, sHere) * 0.042;
-            v += nudge;
-          }
-        }
-
-        // Keep strictly tucked inside the emerald wave wall bounds
-        const crestV = evalWaveCrestV(clamp(d.u, 0.05, 0.98));
-        v = clamp(v, crestV + 0.095, 0.725);
-
-        const pt = plateToCanvasXY(d.u, v);
-        const sz = minDim * d.sizeFactor;
-
-        // Record subtle slipstream micro-bubble trail behind tail fluke
-        if (fDt > 0.001) {
-          d.trail.push({ u: d.u - 0.036 * (d.sizeFactor / 0.22), v: v + 0.004, age: 0 });
-          if (d.trail.length > 14) d.trail.shift();
-        }
-        for (let k = d.trail.length - 1; k >= 0; k--) {
-          d.trail[k].age += fDt;
-          d.trail[k].v -= 0.008 * fDt; // tiny bubbles rise softly toward the curling crest!
-          if (d.trail[k].age > 1.25) d.trail.splice(k, 1);
-        }
-
-        // Draw silky slipstream micro-bubbles & faint turquoise wake behind tail
-        for (let k = 0; k < d.trail.length; k++) {
-          const tr = d.trail[k];
-          const lifeFrac = 1.0 - tr.age / 1.25;
-          const tp = plateToCanvasXY(tr.u, tr.v);
-          const br = (1.6 + lifeFrac * 2.6) * (d.sizeFactor / 0.22) * scale;
-          uCtx.fillStyle = `rgba(178, 246, 238, ${(lifeFrac * lifeFrac * 0.34 * d.alpha).toFixed(3)})`;
-          uCtx.beginPath();
-          uCtx.arc(tp.x, tp.y, br, 0, Math.PI * 2);
-          uCtx.fill();
-        }
-
-        // Snappy Studio Ghibli swim-stroke cross-blend between Cell 0 (tail up) & Cell 1 (tail down)!
-        const strokeOsc = 0.5 + 0.5 * Math.sin(waveT * d.strokeFreq + d.phase);
-        const blend = sstep(0.30, 0.70, strokeOsc);
-        const pitch = clamp(Math.atan2(swimDeriv * 0.55, d.speed) * 0.52, -0.22, 0.22);
-        const flexY = 1.0 + Math.cos(waveT * d.strokeFreq + d.phase) * 0.025;
-
-        // Smooth entrance/exit fade near left cave shadow and right frame border
-        const edgeFade = sstep(0.06, 0.21, d.u) * sstep(1.12, 0.98, d.u);
-        const alphaNow = d.alpha * edgeFade;
-
-        if (blend < 0.99) {
-          drawDolphinCell(uCtx, 0, pt.x, pt.y, sz, pitch, alphaNow * (1.0 - blend), flexY);
-        }
-        if (blend > 0.01) {
-          drawDolphinCell(uCtx, 1, pt.x, pt.y, sz, pitch, alphaNow * blend, flexY);
-        }
-      }
-    }
-
-    // =========================================================================
-    // 2. OVER LAYER: Windswept Offshore Spindrift Mist + Playful Breaching Dolphin!
-    // =========================================================================
     oCtx.clearRect(0, 0, overCanvas.width, overCanvas.height);
 
-    // (A) Continuous Feathery Offshore Spindrift Mist Puffs peeling up-left off the curling crest!
+    // =========================================================================
+    // 1. CONTINUOUS WINDSWEPT OFFSHORE SPINDRIFT MIST & CREST DROPLETS (overCanvas)
+    // =========================================================================
     if (sprayAmp > 0.01) {
       for (let i = 0; i < mistPuffs.length; i++) {
         const m = mistPuffs[i];
@@ -308,7 +225,7 @@ export function createJadeWaveActorsController(gl, onReady) {
         if (m.age >= 1.0) {
           m.age -= 1.0;
           const seed = simT * 7.3 + i * 29.1;
-          m.u = 0.04 + Math.pow(rand(seed), 1.35) * 0.48; // denser along left dramatic breaking crest!
+          m.u = 0.04 + Math.pow(rand(seed), 1.35) * 0.48;
           m.v = evalWaveCrestV(m.u) + (rand(seed + 5.1) - 0.35) * 0.045;
           m.rot = rand(seed + 11.7) * Math.PI * 2;
         }
@@ -324,7 +241,7 @@ export function createJadeWaveActorsController(gl, onReady) {
 
         oCtx.save();
         oCtx.translate(pt.x, pt.y);
-        oCtx.rotate(-0.48 + (m.rot - Math.PI) * 0.06); // swept up-left by offshore breeze!
+        oCtx.rotate(-0.48 + (m.rot - Math.PI) * 0.06);
         const grad = oCtx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
         grad.addColorStop(0, `rgba(244, 252, 255, ${alpha.toFixed(3)})`);
         grad.addColorStop(0.52, `rgba(210, 242, 248, ${(alpha * 0.55).toFixed(3)})`);
@@ -337,7 +254,6 @@ export function createJadeWaveActorsController(gl, onReady) {
         oCtx.restore();
       }
 
-      // (B) Crisp Hand-Painted Gouache Spray Droplets peeling off the crest!
       for (let i = 0; i < droplets.length; i++) {
         const dr = droplets[i];
         dr.age += fDt / dr.life;
@@ -363,74 +279,176 @@ export function createJadeWaveActorsController(gl, onReady) {
       }
     }
 
-    // (C) Occasional Playful Breaching Dolphin leaping gracefully out over the wave lip!
-    if (showDolphins >= 0.5 && showBreach >= 0.5 && atlasReady) {
-      if (!breacher.active) {
-        breacher.cooldown -= fDt;
-        if (breacher.cooldown <= 0) {
-          breacher.active = true;
-          breacher.t = 0;
-          breacher.startU = 0.36 + rand(simT * 9.7) * 0.24;
-          breacher.spanU = 0.20 + rand(simT * 17.3) * 0.07;
-          breacher.peakLift = 0.17 + rand(simT * 23.1) * 0.05;
-          spawnBreachSplash(breacher.startU + 0.02, evalWaveCrestV(breacher.startU) + 0.01, 14, 1.0);
-        }
-      } else {
-        const prevFrac = breacher.t / breacher.dur;
-        breacher.t += fDt;
-        const frac = breacher.t / breacher.dur;
+    // =========================================================================
+    // 2. DOLPHIN POD GLIDING IN THE EMERALD WAVE POCKET + DORSAL-FIN SURFACE SLICE!
+    // =========================================================================
+    if (showDolphins >= 0.5 && atlasReady) {
+      const activeIndices = [];
+      for (let i = 0; i < dolphinCount; i++) activeIndices.push(i);
+      activeIndices.sort((a, b) => pod[a].alpha - pod[b].alpha);
 
-        if (prevFrac < 0.88 && frac >= 0.88) {
-          const endU = breacher.startU + breacher.spanU;
-          spawnBreachSplash(endU, evalWaveCrestV(endU) + 0.02, 18, 1.15);
+      for (const idx of activeIndices) {
+        const d = pod[idx];
+        d.u += d.speed * fDt;
+        if (d.u > 1.12) {
+          d.u = 0.06 - rand(simT * 13.7 + idx * 7.3) * 0.06;
+          d.trail.length = 0;
+          d.finSpray.length = 0;
         }
 
-        if (frac >= 1.0) {
-          breacher.active = false;
-          breacher.cooldown = 13.5 + rand(simT * 31.7) * 8.5;
-        } else {
-          // Graceful parabolic arc launching out of the crest and plunging nose-first back in!
-          const curU = breacher.startU + breacher.spanU * frac;
-          const baseV = evalWaveCrestV(curU) + 0.04;
-          const arcY = 4.0 * frac * (1.0 - frac); // 0 -> 1 -> 0
-          const curV = baseV - breacher.peakLift * arcY;
+        // Calm horizontal surf glide locked smoothly in the iconic lower-middle emerald barrel pocket
+        const swimWave = Math.sin(waveT * 0.78 + d.phase);
+        const swimDeriv = Math.cos(waveT * 0.78 + d.phase) * 0.78 * d.ampV;
+        let v = d.baseV + swimWave * d.ampV;
 
-          // Clip smoothly as it emerges from & re-enters the wave crest lip!
-          const crestFade = sstep(0.02, 0.14, frac) * sstep(0.99, 0.85, frac);
-          const pt = plateToCanvasXY(curU, curV);
-          const sz = minDim * breacher.sizeFactor;
-
-          // Smooth cross-blend from Cell 2 (upward breach pose) -> Cell 3 (downward re-entry pose) near apex!
-          const diveMix = sstep(0.36, 0.66, frac);
-          const rotUp = lerp(-0.12, 0.22, sstep(0.0, 0.5, frac));
-          const rotDn = lerp(-0.18, 0.16, sstep(0.5, 1.0, frac));
-
-          if (diveMix < 0.99) {
-            drawDolphinCell(oCtx, 2, pt.x, pt.y, sz, rotUp, crestFade * (1.0 - diveMix));
-          }
-          if (diveMix > 0.01) {
-            drawDolphinCell(oCtx, 3, pt.x, pt.y, sz, rotDn, crestFade * diveMix);
+        // Gentle adaptive icon avoidance: shift vertically a tiny bit only if directly under an icon
+        if (adaptive >= 0.5 && sampleIconSdf) {
+          const posProbe = plateToCanvasXY(d.u, v);
+          const cssX = posProbe.x / Math.max(0.01, scale);
+          const cssY = posProbe.y / Math.max(0.01, scale);
+          const sHere = sampleIconSdf(cssX, cssY);
+          if (sHere < 20) {
+            const sUp = sampleIconSdf(cssX, cssY - 26);
+            const sDn = sampleIconSdf(cssX, cssY + 26);
+            v += (sUp > sDn ? -1 : 1) * sstep(20, -22, sHere) * 0.026;
           }
         }
-      }
 
-      // Render breach splash droplets (hand-painted gouache cream-white spray fan!)
-      for (let i = breacher.splashes.length - 1; i >= 0; i--) {
-        const sp = breacher.splashes[i];
-        sp.age += fDt;
-        if (sp.age >= sp.life) {
-          breacher.splashes.splice(i, 1);
-          continue;
+        const crestV = evalWaveCrestV(clamp(d.u, 0.05, 0.98));
+        v = clamp(v, crestV + 0.16, 0.732);
+
+        const pt = plateToCanvasXY(d.u, v);
+        const sz = minDim * d.sizeFactor;
+
+        // Subtle submerged tail micro-bubble stream
+        if (fDt > 0.001) {
+          d.trail.push({ u: d.u - 0.028 * (d.sizeFactor / 0.178), v: v + 0.003, age: 0 });
+          if (d.trail.length > 10) d.trail.shift();
         }
-        sp.u += sp.vx * fDt;
-        sp.v += sp.vy * fDt;
-        sp.vy += 0.26 * fDt; // crisp gravity arc
-        const lf = 1.0 - sp.age / sp.life;
-        const pt = plateToCanvasXY(sp.u, sp.v);
-        oCtx.fillStyle = `rgba(246, 253, 255, ${(lf * 0.85).toFixed(3)})`;
-        oCtx.beginPath();
-        oCtx.arc(pt.x, pt.y, sp.r * scale * (0.45 + 0.55 * lf), 0, Math.PI * 2);
-        oCtx.fill();
+        for (let k = d.trail.length - 1; k >= 0; k--) {
+          d.trail[k].age += fDt;
+          d.trail[k].v -= 0.006 * fDt;
+          if (d.trail[k].age > 1.05) d.trail.splice(k, 1);
+        }
+        for (let k = 0; k < d.trail.length; k++) {
+          const tr = d.trail[k];
+          const lifeFrac = 1.0 - tr.age / 1.05;
+          const tp = plateToCanvasXY(tr.u, tr.v);
+          const br = (1.1 + lifeFrac * 1.9) * scale;
+          uCtx.fillStyle = `rgba(182, 246, 238, ${(lifeFrac * lifeFrac * 0.28 * d.alpha).toFixed(3)})`;
+          uCtx.beginPath();
+          uCtx.arc(tp.x, tp.y, br, 0, Math.PI * 2);
+          uCtx.fill();
+        }
+
+        // Crisp Studio Ghibli swim-stroke cross-blend between Cell 0 (tail up) & Cell 1 (tail down)
+        const strokeOsc = 0.5 + 0.5 * Math.sin(waveT * d.strokeFreq + d.phase);
+        const blend = sstep(0.30, 0.70, strokeOsc);
+        const pitch = clamp(Math.atan2(swimDeriv * 0.45, d.speed) * 0.42, -0.14, 0.14);
+        const flexY = 1.0 + Math.cos(waveT * d.strokeFreq + d.phase) * 0.020;
+
+        // Smooth entrance from dark left barrel cave & exit at right edge
+        const edgeFade = sstep(0.10, 0.23, d.u) * sstep(1.10, 0.97, d.u);
+        const alphaNow = d.alpha * edgeFade;
+
+        // Draw submerged body onto underCanvas (gets emerald water refraction & translucent glazing!)
+        if (blend < 0.99) {
+          drawDolphinCell(uCtx, 0, pt.x, pt.y, sz, pitch, alphaNow * (1.0 - blend), flexY);
+        }
+        if (blend > 0.01) {
+          drawDolphinCell(uCtx, 1, pt.x, pt.y, sz, pitch, alphaNow * blend, flexY);
+        }
+
+        // ---- DORSAL FIN SLICING THE FRONT WAVE SURFACE + ROOSTER-TAIL SPRAY WAKE! ----
+        // Exact real-world detail: the hero dolphin's dorsal fin cuts right through the front
+        // emerald wave face, throwing a crisp white gouache water-spray trail & fine droplets
+        // backward & slightly upward right off the dorsal fin tip!
+        if (d.skimsSurface && edgeFade > 0.02) {
+          const finNormX = lerp(DOLPHIN_CELLS[0].finX, DOLPHIN_CELLS[1].finX, blend);
+          const finNormY = lerp(DOLPHIN_CELLS[0].finY, DOLPHIN_CELLS[1].finY, blend) * flexY;
+          const cosP = Math.cos(pitch);
+          const sinP = Math.sin(pitch);
+          const finX = pt.x + (finNormX * cosP - finNormY * sinP) * sz;
+          const finY = pt.y + (finNormX * sinP + finNormY * cosP) * sz;
+
+          // 1. Render crisp protruding dorsal fin tip ABOVE the emerald water glaze so it genuinely cuts the wave surface!
+          if (blend < 0.99) {
+            drawProtrudingDorsalFin(oCtx, 0, pt.x, pt.y, sz, pitch, alphaNow * (1.0 - blend) * 0.92, flexY);
+          }
+          if (blend > 0.01) {
+            drawProtrudingDorsalFin(oCtx, 1, pt.x, pt.y, sz, pitch, alphaNow * blend * 0.92, flexY);
+          }
+
+          // 2. Spawn lively fine white gouache water droplets & foam wisps directly from the dorsal fin tip!
+          d.finSpawnAcc += fDt * 24.0;
+          let spawnSafety = 0;
+          while (d.finSpawnAcc >= 1.0 && spawnSafety < 4) {
+            d.finSpawnAcc -= 1.0;
+            spawnSafety++;
+            const sd = simT * 31.7 + idx * 17.3 + spawnSafety * 5.9;
+            const alongFin = rand(sd); // 0 = exact dorsal fin tip, 1 = trailing fin base
+            d.finSpray.push({
+              x: finX - alongFin * sz * 0.018 + (rand(sd + 1.3) - 0.5) * 2.0 * scale,
+              y: finY + alongFin * sz * 0.036 + (rand(sd + 2.7) - 0.5) * 1.8 * scale,
+              // Spray peels backward (left) & gently upward along the rising wave face!
+              vx: -(26.0 + rand(sd + 4.1) * 34.0) * scale,
+              vy: -(10.0 + rand(sd + 6.7) * 22.0) * scale + alongFin * 14.0 * scale,
+              age: 0,
+              life: 0.34 + rand(sd + 8.3) * 0.34,
+              r: (1.0 + rand(sd + 9.9) * 2.0) * scale,
+              isWisp: alongFin < 0.45 && rand(sd + 11.1) > 0.42
+            });
+          }
+
+          // 3. Crisp narrow white gouache slice ribbon right along the dorsal fin's trailing cutting edge
+          oCtx.save();
+          oCtx.translate(finX, finY);
+          oCtx.rotate(pitch - 0.16);
+          const ribGrad = oCtx.createLinearGradient(2 * scale, 0, -sz * 0.16, -sz * 0.02);
+          ribGrad.addColorStop(0.0, `rgba(252, 255, 255, ${(0.88 * edgeFade).toFixed(3)})`);
+          ribGrad.addColorStop(0.35, `rgba(222, 250, 248, ${(0.62 * edgeFade).toFixed(3)})`);
+          ribGrad.addColorStop(1.0, 'rgba(195, 244, 242, 0)');
+          oCtx.strokeStyle = ribGrad;
+          oCtx.lineWidth = Math.max(1.4, 2.6 * scale);
+          oCtx.lineCap = 'round';
+          oCtx.beginPath();
+          oCtx.moveTo(1.5 * scale, 1.0 * scale);
+          oCtx.quadraticCurveTo(-sz * 0.065, -sz * 0.022, -sz * 0.155, -sz * 0.012);
+          oCtx.stroke();
+          oCtx.restore();
+
+          // 4. Update & draw sparkling white dorsal-fin spray wisps & droplets over the trailing fin edge!
+          for (let k = d.finSpray.length - 1; k >= 0; k--) {
+            const p = d.finSpray[k];
+            p.age += fDt;
+            if (p.age >= p.life) {
+              d.finSpray.splice(k, 1);
+              continue;
+            }
+            p.x += p.vx * fDt;
+            p.y += p.vy * fDt;
+            p.vx *= Math.pow(0.28, fDt); // air/surface drag slows spray swiftly behind the fin
+            p.vy += 26.0 * scale * fDt;  // delicate downward curve after peeling up off the tip
+            const lf = 1.0 - p.age / p.life;
+            const a = lf * lf * 0.86 * edgeFade;
+
+            if (p.isWisp) {
+              oCtx.save();
+              oCtx.translate(p.x, p.y);
+              oCtx.rotate(-0.24);
+              oCtx.fillStyle = `rgba(244, 253, 255, ${(a * 0.72).toFixed(3)})`;
+              oCtx.beginPath();
+              oCtx.ellipse(0, 0, p.r * (2.2 + (1 - lf) * 1.4), p.r * 0.85, 0, 0, Math.PI * 2);
+              oCtx.fill();
+              oCtx.restore();
+            } else {
+              oCtx.fillStyle = `rgba(250, 254, 255, ${a.toFixed(3)})`;
+              oCtx.beginPath();
+              oCtx.arc(p.x, p.y, p.r * (0.55 + 0.45 * lf), 0, Math.PI * 2);
+              oCtx.fill();
+            }
+          }
+        }
       }
     }
 
